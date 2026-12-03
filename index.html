@@ -9,6 +9,22 @@
 <body>
   <h1>課題管理アプリ</h1>
 
+  <!-- ログイン前に表示する -->
+  <section id="login-section">
+    <p>Google アカウントでログインしてください。</p>
+    <button type="button" id="login-button">Google でログイン</button>
+    <p id="login-message" role="status"></p>
+  </section>
+
+  <!-- ログイン中のユーザー -->
+  <section id="user-section" hidden>
+    <p><span id="user-name"></span> でログイン中</p>
+    <button type="button" id="logout-button">ログアウト</button>
+  </section>
+
+  <!-- ログイン後に表示する -->
+  <div id="app-section" hidden>
+
   <!-- 課題の登録フォーム（issue #2） -->
   <section>
     <h2>課題を登録する</h2>
@@ -32,6 +48,8 @@
     <ul id="task-list"></ul>
     <p id="list-message"></p>
   </section>
+
+  </div>
 
   <script type="module" src="js/app.js"></script>
 </body>
