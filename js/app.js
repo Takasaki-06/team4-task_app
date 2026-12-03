@@ -35,6 +35,8 @@ const teamForm = $("team-form");
 const teamNameInput = $("team-name");
 const teamSubmit = $("team-submit");
 const teamMessage = $("team-message");
+const joinForm = $("join-form");
+const joinInput = $("join-input");
 const teamSection = $("team-section");
 const teamTitle = $("team-title");
 const memberList = $("member-list");
@@ -83,6 +85,7 @@ function start() {
 
   teamSelect.addEventListener("change", () => selectTeam(teamSelect.value));
   teamForm.addEventListener("submit", submitTeam);
+  joinForm.addEventListener("submit", submitJoinUrl);
   inviteCopyButton.addEventListener("click", copyInviteUrl);
 
   taskForm.addEventListener("submit", submitTask);
@@ -175,6 +178,30 @@ async function acceptInvite() {
     inviteMessage.textContent = "参加に失敗しました：" + error.message;
   } finally {
     inviteJoinButton.disabled = false;
+  }
+}
+
+// アプリ画面に貼り付けられた招待 URL から参加する
+function submitJoinUrl(event) {
+  event.preventDefault();
+  const teamId = teamIdFromInviteUrl(joinInput.value.trim());
+  if (!teamId) {
+    teamMessage.textContent = "招待 URL の形式が正しくありません。メンバーから受け取った URL をそのまま貼り付けてください。";
+    return;
+  }
+  teamMessage.textContent = "";
+  joinForm.reset();
+  pendingJoinId = teamId;
+  showInvite();
+  inviteSection.scrollIntoView();
+}
+
+// 「…?join=チームID」の形の URL からチーム ID を取り出す（取り出せなければ null）
+function teamIdFromInviteUrl(text) {
+  try {
+    return new URL(text).searchParams.get("join") || null;
+  } catch {
+    return null;
   }
 }
 
