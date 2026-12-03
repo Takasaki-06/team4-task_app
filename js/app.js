@@ -4,35 +4,63 @@ import {
   signOut,
   onAuthStateChanged,
 } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js";
-import {
-  collection,
-  addDoc,
-  query,
-  orderBy,
-  onSnapshot,
-  serverTimestamp,
-} from "https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js";
-import { auth, db, isConfigured } from "./firebase.js";
+import { auth, isConfigured } from "./firebase.js";
+import { watchMyTeams, createTeam, getTeam, joinTeam, inviteUrlOf } from "./teams.js";
+import { watchTasks, addTask } from "./tasks.js";
+
+const $ = (id) => document.getElementById(id);
 
 // ログイン
-const loginSection = document.getElementById("login-section");
-const loginButton = document.getElementById("login-button");
-const loginMessage = document.getElementById("login-message");
-const userSection = document.getElementById("user-section");
-const userName = document.getElementById("user-name");
-const logoutButton = document.getElementById("logout-button");
+const loginSection = $("login-section");
+const loginGuide = $("login-guide");
+const loginButton = $("login-button");
+const loginMessage = $("login-message");
+const userSection = $("user-section");
+const userName = $("user-name");
+const logoutButton = $("logout-button");
+const appSection = $("app-section");
+
+// 招待
+const inviteSection = $("invite-section");
+const inviteText = $("invite-text");
+const inviteJoinButton = $("invite-join-button");
+const inviteCancelButton = $("invite-cancel-button");
+const inviteMessage = $("invite-message");
+
+// チーム
+const teamEmpty = $("team-empty");
+const teamSelectArea = $("team-select-area");
+const teamSelect = $("team-select");
+const teamForm = $("team-form");
+const teamNameInput = $("team-name");
+const teamSubmit = $("team-submit");
+const teamMessage = $("team-message");
+const joinForm = $("join-form");
+const joinInput = $("join-input");
+const teamSection = $("team-section");
+const teamTitle = $("team-title");
+const memberList = $("member-list");
+const inviteUrlInput = $("invite-url");
+const inviteCopyButton = $("invite-copy-button");
+const inviteCopyMessage = $("invite-copy-message");
 
 // 課題
-const appSection = document.getElementById("app-section");
-const form = document.getElementById("task-form");
-const titleInput = document.getElementById("task-title");
-const memoInput = document.getElementById("task-memo");
-const submitButton = document.getElementById("task-submit");
-const formMessage = document.getElementById("form-message");
-const taskList = document.getElementById("task-list");
-const listMessage = document.getElementById("list-message");
+const taskForm = $("task-form");
+const titleInput = $("task-title");
+const memoInput = $("task-memo");
+const taskSubmit = $("task-submit");
+const formMessage = $("form-message");
+const taskList = $("task-list");
+const listMessage = $("list-message");
+
+const SELECTED_TEAM_KEY = "selectedTeamId";
 
 let currentUser = null;
+let teams = [];
+let selectedTeamId = null;
+let preferredTeamId = null; // 作成・参加した直後に選びたいチーム
+let pendingJoinId = new URLSearchParams(location.search).get("join");
+let unsubscribeTeams = null;
 let unsubscribeTasks = null;
 
 if (!isConfigured) {
@@ -44,97 +72,284 @@ if (!isConfigured) {
 }
 
 function start() {
-  const tasksRef = collection(db, "tasks");
+  if (pendingJoinId) {
+    loginGuide.textContent = "チームに招待されています。Google アカウントでログインすると参加できます。";
+  }
 
-  // Google アカウントでログインする
-  loginButton.addEventListener("click", async () => {
-    loginButton.disabled = true;
-    loginMessage.textContent = "";
-    try {
-      await signInWithPopup(auth, new GoogleAuthProvider());
-    } catch (error) {
-      if (error.code === "auth/popup-blocked") {
-        loginMessage.textContent =
-          "ログイン画面のポップアップがブロックされました。ブラウザでこのサイトのポップアップを許可してから、もう一度押してください。";
-      } else if (error.code !== "auth/popup-closed-by-user" && error.code !== "auth/cancelled-popup-request") {
-        console.error(error);
-        loginMessage.textContent = "ログインに失敗しました：" + error.message;
-      }
-    } finally {
-      loginButton.disabled = false;
-    }
-  });
-
+  loginButton.addEventListener("click", login);
   logoutButton.addEventListener("click", () => signOut(auth));
+  onAuthStateChanged(auth, onUserChanged);
 
-  // ログイン状態が変わったら画面を切り替える
-  onAuthStateChanged(auth, (user) => {
-    currentUser = user;
-    loginSection.hidden = Boolean(user);
-    userSection.hidden = !user;
-    appSection.hidden = !user;
+  inviteJoinButton.addEventListener("click", acceptInvite);
+  inviteCancelButton.addEventListener("click", clearInvite);
 
-    if (unsubscribeTasks) {
-      unsubscribeTasks();
-      unsubscribeTasks = null;
-    }
-    taskList.replaceChildren();
-    formMessage.textContent = "";
-    listMessage.textContent = "";
+  teamSelect.addEventListener("change", () => selectTeam(teamSelect.value));
+  teamForm.addEventListener("submit", submitTeam);
+  joinForm.addEventListener("submit", submitJoinUrl);
+  inviteCopyButton.addEventListener("click", copyInviteUrl);
 
-    if (user) {
-      userName.textContent = user.displayName || user.email;
-      unsubscribeTasks = watchTasks(tasksRef);
-    }
-  });
-
-  // 課題を登録する
-  form.addEventListener("submit", async (event) => {
-    event.preventDefault();
-    if (!currentUser) return;
-
-    const title = titleInput.value.trim();
-    if (!title) {
-      formMessage.textContent = "タイトルを入力してください。";
-      return;
-    }
-
-    submitButton.disabled = true;
-    formMessage.textContent = "登録中…";
-    try {
-      await addDoc(tasksRef, {
-        title,
-        memo: memoInput.value.trim(),
-        createdAt: serverTimestamp(),
-        createdBy: currentUser.uid,
-        createdByName: currentUser.displayName || currentUser.email || "",
-      });
-      form.reset();
-      formMessage.textContent = "登録しました。";
-    } catch (error) {
-      console.error(error);
-      formMessage.textContent = "登録に失敗しました：" + error.message;
-    } finally {
-      submitButton.disabled = false;
-    }
-  });
+  taskForm.addEventListener("submit", submitTask);
 }
 
-// 一覧をリアルタイムで表示する（他の端末で登録された課題もすぐ反映される）
-function watchTasks(tasksRef) {
-  const tasksQuery = query(tasksRef, orderBy("createdAt", "desc"));
-  return onSnapshot(
-    tasksQuery,
-    (snapshot) => {
-      taskList.replaceChildren();
-      snapshot.forEach((doc) => taskList.appendChild(renderTask(doc.data())));
-      listMessage.textContent = snapshot.empty ? "まだ課題はありません。" : "";
-    },
-    (error) => {
+// ---------- ログイン ----------
+
+async function login() {
+  loginButton.disabled = true;
+  loginMessage.textContent = "";
+  try {
+    await signInWithPopup(auth, new GoogleAuthProvider());
+  } catch (error) {
+    if (error.code === "auth/popup-blocked") {
+      loginMessage.textContent =
+        "ログイン画面のポップアップがブロックされました。ブラウザでこのサイトのポップアップを許可してから、もう一度押してください。";
+    } else if (error.code !== "auth/popup-closed-by-user" && error.code !== "auth/cancelled-popup-request") {
+      console.error(error);
+      loginMessage.textContent = "ログインに失敗しました：" + error.message;
+    }
+  } finally {
+    loginButton.disabled = false;
+  }
+}
+
+function onUserChanged(user) {
+  currentUser = user;
+  loginSection.hidden = Boolean(user);
+  userSection.hidden = !user;
+  appSection.hidden = !user;
+
+  if (unsubscribeTeams) unsubscribeTeams();
+  unsubscribeTeams = null;
+  teams = [];
+  selectTeam(null);
+  teamMessage.textContent = "";
+
+  if (!user) return;
+
+  userName.textContent = user.displayName || user.email;
+  unsubscribeTeams = watchMyTeams(user, onTeamsChanged, (error) => {
+    console.error(error);
+    teamMessage.textContent = "チームの取得に失敗しました：" + error.message;
+  });
+  showInvite();
+}
+
+// ---------- 招待 URL ----------
+
+async function showInvite() {
+  if (!pendingJoinId) {
+    inviteSection.hidden = true;
+    return;
+  }
+
+  inviteSection.hidden = false;
+  inviteJoinButton.hidden = true;
+  inviteMessage.textContent = "";
+  inviteText.textContent = "招待を確認しています…";
+
+  // Firestore の自動 ID は英数字なので、それ以外の文字が入っていたら無効な URL とみなす
+  const team = /^[A-Za-z0-9]{1,64}$/.test(pendingJoinId) ? await getTeam(pendingJoinId).catch(() => null) : null;
+  if (!team) {
+    inviteText.textContent = "招待されたチームが見つかりません。URL が正しいか確認してください。";
+    return;
+  }
+  if (team.memberIds.includes(currentUser.uid)) {
+    preferredTeamId = team.id;
+    onTeamsChanged(teams);
+    teamMessage.textContent = `「${team.name}」にはすでに参加しています。`;
+    clearInvite();
+    return;
+  }
+
+  inviteText.textContent = `「${team.name}」に招待されています。参加しますか？`;
+  inviteJoinButton.hidden = false;
+}
+
+async function acceptInvite() {
+  inviteJoinButton.disabled = true;
+  inviteMessage.textContent = "参加しています…";
+  try {
+    await joinTeam(currentUser, pendingJoinId);
+    preferredTeamId = pendingJoinId;
+    onTeamsChanged(teams);
+    teamMessage.textContent = "チームに参加しました。";
+    clearInvite();
+  } catch (error) {
+    console.error(error);
+    inviteMessage.textContent = "参加に失敗しました：" + error.message;
+  } finally {
+    inviteJoinButton.disabled = false;
+  }
+}
+
+// アプリ画面に貼り付けられた招待 URL から参加する
+function submitJoinUrl(event) {
+  event.preventDefault();
+  const teamId = teamIdFromInviteUrl(joinInput.value.trim());
+  if (!teamId) {
+    teamMessage.textContent = "招待 URL の形式が正しくありません。メンバーから受け取った URL をそのまま貼り付けてください。";
+    return;
+  }
+  teamMessage.textContent = "";
+  joinForm.reset();
+  pendingJoinId = teamId;
+  showInvite();
+  inviteSection.scrollIntoView();
+}
+
+// 「…?join=チームID」の形の URL からチーム ID を取り出す（取り出せなければ null）
+function teamIdFromInviteUrl(text) {
+  try {
+    return new URL(text).searchParams.get("join") || null;
+  } catch {
+    return null;
+  }
+}
+
+// 招待の表示を閉じ、URL から ?join= を取り除く
+function clearInvite() {
+  pendingJoinId = null;
+  inviteSection.hidden = true;
+  const url = new URL(location.href);
+  url.searchParams.delete("join");
+  history.replaceState(null, "", url);
+}
+
+// ---------- チーム ----------
+
+function onTeamsChanged(newTeams) {
+  teams = newTeams;
+
+  teamEmpty.hidden = teams.length > 0;
+  teamSelectArea.hidden = teams.length === 0;
+  teamSelect.replaceChildren(
+    ...teams.map((team) => {
+      const option = document.createElement("option");
+      option.value = team.id;
+      option.textContent = team.name;
+      return option;
+    })
+  );
+
+  const has = (id) => id && teams.some((team) => team.id === id);
+  let next = selectedTeamId;
+  if (has(preferredTeamId)) {
+    next = preferredTeamId;
+    preferredTeamId = null;
+  } else if (!has(next)) {
+    const saved = localStorage.getItem(SELECTED_TEAM_KEY);
+    next = has(saved) ? saved : teams[0]?.id ?? null;
+  }
+
+  if (next !== selectedTeamId) {
+    selectTeam(next);
+  } else {
+    teamSelect.value = selectedTeamId ?? "";
+    renderTeam(); // メンバーが増えたときなどに表示を更新する
+  }
+}
+
+function selectTeam(teamId) {
+  selectedTeamId = teamId || null;
+  if (selectedTeamId) {
+    localStorage.setItem(SELECTED_TEAM_KEY, selectedTeamId);
+    teamSelect.value = selectedTeamId;
+  }
+
+  if (unsubscribeTasks) unsubscribeTasks();
+  unsubscribeTasks = null;
+  taskList.replaceChildren();
+  formMessage.textContent = "";
+  listMessage.textContent = "";
+  inviteCopyMessage.textContent = "";
+
+  if (selectedTeamId) {
+    unsubscribeTasks = watchTasks(selectedTeamId, renderTasks, (error) => {
       console.error(error);
       listMessage.textContent = "一覧の取得に失敗しました：" + error.message;
-    }
+    });
+  }
+  renderTeam();
+}
+
+function renderTeam() {
+  const team = teams.find((t) => t.id === selectedTeamId);
+  teamSection.hidden = !team;
+  if (!team) return;
+
+  teamTitle.textContent = team.name;
+  memberList.replaceChildren(
+    ...team.memberIds.map((uid) => {
+      const li = document.createElement("li");
+      li.textContent = team.memberNames?.[uid] ?? "名前なし";
+      if (uid === team.ownerId) li.textContent += "（作成者）";
+      return li;
+    })
   );
+  inviteUrlInput.value = inviteUrlOf(team.id);
+}
+
+async function submitTeam(event) {
+  event.preventDefault();
+  const name = teamNameInput.value.trim();
+  if (!name) {
+    teamMessage.textContent = "チーム名を入力してください。";
+    return;
+  }
+
+  teamSubmit.disabled = true;
+  teamMessage.textContent = "作成中…";
+  try {
+    preferredTeamId = await createTeam(currentUser, name);
+    onTeamsChanged(teams);
+    teamForm.reset();
+    teamMessage.textContent = `「${name}」を作成しました。招待 URL をメンバーに送ってください。`;
+  } catch (error) {
+    console.error(error);
+    teamMessage.textContent = "作成に失敗しました：" + error.message;
+  } finally {
+    teamSubmit.disabled = false;
+  }
+}
+
+async function copyInviteUrl() {
+  try {
+    await navigator.clipboard.writeText(inviteUrlInput.value);
+    inviteCopyMessage.textContent = "コピーしました。";
+  } catch {
+    inviteUrlInput.select();
+    inviteCopyMessage.textContent = "選択した URL をコピーしてください。";
+  }
+}
+
+// ---------- 課題 ----------
+
+async function submitTask(event) {
+  event.preventDefault();
+  if (!currentUser || !selectedTeamId) return;
+
+  const title = titleInput.value.trim();
+  if (!title) {
+    formMessage.textContent = "タイトルを入力してください。";
+    return;
+  }
+
+  taskSubmit.disabled = true;
+  formMessage.textContent = "登録中…";
+  try {
+    await addTask(selectedTeamId, currentUser, { title, memo: memoInput.value.trim() });
+    taskForm.reset();
+    formMessage.textContent = "登録しました。";
+  } catch (error) {
+    console.error(error);
+    formMessage.textContent = "登録に失敗しました：" + error.message;
+  } finally {
+    taskSubmit.disabled = false;
+  }
+}
+
+function renderTasks(tasks) {
+  taskList.replaceChildren(...tasks.map(renderTask));
+  listMessage.textContent = tasks.length === 0 ? "まだ課題はありません。" : "";
 }
 
 function renderTask(task) {

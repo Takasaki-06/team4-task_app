@@ -1,23 +1,64 @@
 rules_version = '2';
 
-// ログインしているユーザーだけが課題を読み取り・追加できる。
-// 課題の編集・削除はまだ許可しない。
+// チームと課題のルール
+// - チームのメンバーだけが、そのチームの課題を読み取り・追加できる
+// - 招待 URL（チーム ID）を知っているログイン中のユーザーは、自分をメンバーに追加できる
+// - 課題・チームの編集（参加以外）と削除はまだ許可しない
 service cloud.firestore {
   match /databases/{database}/documents {
-    match /tasks/{taskId} {
-      allow read: if request.auth != null;
-      allow create: if request.auth != null
-        && request.resource.data.keys().hasOnly(['title', 'memo', 'createdAt', 'createdBy', 'createdByName'])
-        && request.resource.data.title is string
-        && request.resource.data.title.size() > 0
-        && request.resource.data.title.size() <= 100
-        && request.resource.data.memo is string
-        && request.resource.data.memo.size() <= 1000
-        && request.resource.data.createdAt == request.time
-        && request.resource.data.createdBy == request.auth.uid
-        && request.resource.data.createdByName is string
-        && request.resource.data.createdByName.size() <= 100;
-      allow update, delete: if false;
+
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function isMember(teamId) {
+      return signedIn()
+        && request.auth.uid in get(/databases/$(database)/documents/teams/$(teamId)).data.memberIds;
+    }
+
+    function validName(value, maxSize) {
+      return value is string && value.size() > 0 && value.size() <= maxSize;
+    }
+
+    match /teams/{teamId} {
+      // 招待 URL から開いたときにチーム名を表示するため、ID を知っていれば1件は読める
+      allow get: if signedIn();
+      // 一覧は自分が参加しているチームだけ
+      allow list: if signedIn() && request.auth.uid in resource.data.memberIds;
+
+      // チームを作る：作った人だけがメンバーの状態で始まる
+      allow create: if signedIn()
+        && request.resource.data.keys().hasOnly(['name', 'ownerId', 'memberIds', 'memberNames', 'createdAt'])
+        && validName(request.resource.data.name, 50)
+        && request.resource.data.ownerId == request.auth.uid
+        && request.resource.data.memberIds == [request.auth.uid]
+        && request.resource.data.memberNames.keys().hasOnly([request.auth.uid])
+        && validName(request.resource.data.memberNames[request.auth.uid], 100)
+        && request.resource.data.createdAt == request.time;
+
+      // チームに参加する：まだメンバーでない人が、自分だけを追加できる
+      allow update: if signedIn()
+        && !(request.auth.uid in resource.data.memberIds)
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['memberIds', 'memberNames'])
+        && request.resource.data.memberIds == resource.data.memberIds.concat([request.auth.uid])
+        && request.resource.data.memberNames.diff(resource.data.memberNames).affectedKeys().hasOnly([request.auth.uid])
+        && validName(request.resource.data.memberNames[request.auth.uid], 100);
+
+      allow delete: if false;
+
+      match /tasks/{taskId} {
+        allow read: if isMember(teamId);
+        allow create: if isMember(teamId)
+          && request.resource.data.keys().hasOnly(['title', 'memo', 'createdAt', 'createdBy', 'createdByName'])
+          && validName(request.resource.data.title, 100)
+          && request.resource.data.memo is string
+          && request.resource.data.memo.size() <= 1000
+          && request.resource.data.createdAt == request.time
+          && request.resource.data.createdBy == request.auth.uid
+          && request.resource.data.createdByName is string
+          && request.resource.data.createdByName.size() <= 100;
+        allow update, delete: if false;
+      }
     }
   }
 }

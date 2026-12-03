@@ -11,7 +11,7 @@
 
   <!-- ログイン前に表示する -->
   <section id="login-section">
-    <p>Google アカウントでログインしてください。</p>
+    <p id="login-guide">Google アカウントでログインしてください。</p>
     <button type="button" id="login-button">Google でログイン</button>
     <p id="login-message" role="status"></p>
   </section>
@@ -25,29 +25,76 @@
   <!-- ログイン後に表示する -->
   <div id="app-section" hidden>
 
-  <!-- 課題の登録フォーム（issue #2） -->
-  <section>
-    <h2>課題を登録する</h2>
-    <form id="task-form">
-      <div>
-        <label for="task-title">タイトル（必須）</label>
-        <input type="text" id="task-title" name="title" maxlength="100" required>
-      </div>
-      <div>
-        <label for="task-memo">メモ</label>
-        <textarea id="task-memo" name="memo" maxlength="1000"></textarea>
-      </div>
-      <button type="submit" id="task-submit">登録</button>
-    </form>
-    <p id="form-message" role="status"></p>
-  </section>
+    <!-- 招待 URL から開いたときに表示する（issue #19） -->
+    <section id="invite-section" hidden>
+      <h2>チームへの招待</h2>
+      <p id="invite-text"></p>
+      <button type="button" id="invite-join-button" hidden>参加する</button>
+      <button type="button" id="invite-cancel-button">閉じる</button>
+      <p id="invite-message" role="status"></p>
+    </section>
 
-  <!-- 登録済みの課題一覧（登録できたことの確認用） -->
-  <section>
-    <h2>課題一覧</h2>
-    <ul id="task-list"></ul>
-    <p id="list-message"></p>
-  </section>
+    <!-- チームの選択と作成 -->
+    <section>
+      <h2>チーム</h2>
+      <p id="team-empty" hidden>まだチームに参加していません。チームを作るか、メンバーから招待 URL をもらってください。</p>
+      <div id="team-select-area" hidden>
+        <label for="team-select">表示するチーム</label>
+        <select id="team-select"></select>
+      </div>
+
+      <form id="team-form">
+        <label for="team-name">新しいチームを作る</label>
+        <input type="text" id="team-name" maxlength="50" placeholder="チーム名" required>
+        <button type="submit" id="team-submit">作成</button>
+      </form>
+
+      <form id="join-form">
+        <label for="join-input">招待 URL で参加する</label>
+        <input type="text" id="join-input" placeholder="招待 URL を貼り付け" required>
+        <button type="submit">参加</button>
+      </form>
+      <p id="team-message" role="status"></p>
+    </section>
+
+    <!-- 選んでいるチーム -->
+    <div id="team-section" hidden>
+      <section>
+        <h2 id="team-title"></h2>
+        <h3>メンバー</h3>
+        <ul id="member-list"></ul>
+
+        <h3>招待 URL</h3>
+        <p>この URL を送ると、受け取った人がログインしてこのチームに参加できます。</p>
+        <input type="text" id="invite-url" readonly>
+        <button type="button" id="invite-copy-button">コピー</button>
+        <span id="invite-copy-message" role="status"></span>
+      </section>
+
+      <!-- 課題の登録フォーム（issue #2） -->
+      <section>
+        <h2>課題を登録する</h2>
+        <form id="task-form">
+          <div>
+            <label for="task-title">タイトル（必須）</label>
+            <input type="text" id="task-title" name="title" maxlength="100" required>
+          </div>
+          <div>
+            <label for="task-memo">メモ</label>
+            <textarea id="task-memo" name="memo" maxlength="1000"></textarea>
+          </div>
+          <button type="submit" id="task-submit">登録</button>
+        </form>
+        <p id="form-message" role="status"></p>
+      </section>
+
+      <!-- チームの課題一覧 -->
+      <section>
+        <h2>課題一覧</h2>
+        <ul id="task-list"></ul>
+        <p id="list-message"></p>
+      </section>
+    </div>
 
   </div>
 
