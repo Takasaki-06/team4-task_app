@@ -1,0 +1,20 @@
+rules_version = '2';
+
+// 最小構成用のルール：tasks コレクションの読み取りと、形式の正しい課題の追加だけを許可する。
+// まだログイン機能がないため URL を知っている人は誰でも読み書きできる。
+// ユーザー機能（issue #4）を作るときに Firebase Authentication と組み合わせて絞り込むこと。
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /tasks/{taskId} {
+      allow read: if true;
+      allow create: if request.resource.data.keys().hasOnly(['title', 'memo', 'createdAt'])
+        && request.resource.data.title is string
+        && request.resource.data.title.size() > 0
+        && request.resource.data.title.size() <= 100
+        && request.resource.data.memo is string
+        && request.resource.data.memo.size() <= 1000
+        && request.resource.data.createdAt == request.time;
+      allow update, delete: if false;
+    }
+  }
+}
