@@ -42,6 +42,7 @@ const teamTitle = $("team-title");
 const memberList = $("member-list");
 const inviteUrlInput = $("invite-url");
 const inviteCopyButton = $("invite-copy-button");
+const inviteCopyButtonSecondary = $("invite-copy-button-secondary");
 const inviteCopyMessage = $("invite-copy-message");
 
 // 課題
@@ -87,6 +88,7 @@ function start() {
   teamForm.addEventListener("submit", submitTeam);
   joinForm.addEventListener("submit", submitJoinUrl);
   inviteCopyButton.addEventListener("click", copyInviteUrl);
+  inviteCopyButtonSecondary.addEventListener("click", copyInviteUrl);
 
   taskForm.addEventListener("submit", submitTask);
 }
