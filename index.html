@@ -61,8 +61,10 @@
     <div id="team-section" hidden>
       <section>
         <h2 id="team-title"></h2>
+        <p id="my-role"></p>
         <h3>メンバー</h3>
         <ul id="member-list"></ul>
+        <p id="member-message" role="status"></p>
 
         <h3>招待 URL</h3>
         <p>この URL を送ると、受け取った人がログインしてこのチームに参加できます。</p>
@@ -71,13 +73,17 @@
         <span id="invite-copy-message" role="status"></span>
       </section>
 
-      <!-- 課題の登録フォーム（issue #2） -->
-      <section>
-        <h2>課題を登録する</h2>
+      <!-- 課題の登録と割り振り（管理者だけに表示する） -->
+      <section id="task-form-section" hidden>
+        <h2>課題を登録して割り振る</h2>
         <form id="task-form">
           <div>
             <label for="task-title">タイトル（必須）</label>
             <input type="text" id="task-title" name="title" maxlength="100" required>
+          </div>
+          <div>
+            <label for="task-assignee">担当者（必須）</label>
+            <select id="task-assignee" required></select>
           </div>
           <div>
             <label for="task-memo">メモ</label>
@@ -88,9 +94,9 @@
         <p id="form-message" role="status"></p>
       </section>
 
-      <!-- チームの課題一覧 -->
+      <!-- 課題一覧（管理者はすべて、一般ユーザーは自分の課題だけ） -->
       <section>
-        <h2>課題一覧</h2>
+        <h2 id="task-list-title">課題一覧</h2>
         <ul id="task-list"></ul>
         <p id="list-message"></p>
       </section>

@@ -9,6 +9,7 @@ import {
   where,
   onSnapshot,
   arrayUnion,
+  arrayRemove,
   serverTimestamp,
 } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js";
 import { db } from "./firebase.js";
@@ -43,6 +44,7 @@ export async function createTeam(user, name) {
     name,
     ownerId: user.uid,
     memberIds: [user.uid],
+    adminIds: [user.uid],
     memberNames: { [user.uid]: displayNameOf(user) },
     createdAt: serverTimestamp(),
   });
@@ -60,6 +62,18 @@ export async function joinTeam(user, teamId) {
   await updateDoc(doc(db, "teams", teamId), {
     memberIds: arrayUnion(user.uid),
     [`memberNames.${user.uid}`]: displayNameOf(user),
+  });
+}
+
+// 管理者かどうか（作成者は常に管理者。以前に作ったチームは adminIds が無い）
+export function isAdmin(team, uid) {
+  return Boolean(team) && (team.ownerId === uid || (team.adminIds ?? []).includes(uid));
+}
+
+// メンバーを管理者にする／一般ユーザーに戻す（管理者だけができる）
+export async function setAdmin(teamId, uid, makeAdmin) {
+  await updateDoc(doc(db, "teams", teamId), {
+    adminIds: makeAdmin ? arrayUnion(uid) : arrayRemove(uid),
   });
 }
 
