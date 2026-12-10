@@ -1,7 +1,9 @@
 rules_version = '2';
 
 // チームと課題のルール
-// - チームのメンバーだけが、そのチームの課題を読み取り・追加できる
+// - 管理者（チームの作成者と adminIds の人）は、課題を登録してメンバーに割り振り、すべての課題を読める
+// - 一般ユーザーは、自分に割り振られた課題だけを読める
+// - 管理者は、他のメンバーを管理者にしたり一般ユーザーに戻したりできる
 // - 招待 URL（チーム ID）を知っているログイン中のユーザーは、自分をメンバーに追加できる
 // - 課題・チームの編集（参加以外）と削除はまだ許可しない
 service cloud.firestore {
@@ -16,6 +18,17 @@ service cloud.firestore {
         && request.auth.uid in get(/databases/$(database)/documents/teams/$(teamId)).data.memberIds;
     }
 
+    function teamData(teamId) {
+      return get(/databases/$(database)/documents/teams/$(teamId)).data;
+    }
+
+    // 作成者は常に管理者。以前に作ったチームには adminIds が無い
+    function isAdmin(teamId) {
+      let team = teamData(teamId);
+      return signedIn()
+        && (request.auth.uid == team.ownerId || request.auth.uid in team.get('adminIds', []));
+    }
+
     function validName(value, maxSize) {
       return value is string && value.size() > 0 && value.size() <= maxSize;
     }
@@ -28,13 +41,20 @@ service cloud.firestore {
 
       // チームを作る：作った人だけがメンバーの状態で始まる
       allow create: if signedIn()
-        && request.resource.data.keys().hasOnly(['name', 'ownerId', 'memberIds', 'memberNames', 'createdAt'])
+        && request.resource.data.keys().hasOnly(['name', 'ownerId', 'memberIds', 'adminIds', 'memberNames', 'createdAt'])
         && validName(request.resource.data.name, 50)
         && request.resource.data.ownerId == request.auth.uid
         && request.resource.data.memberIds == [request.auth.uid]
+        && request.resource.data.adminIds == [request.auth.uid]
         && request.resource.data.memberNames.keys().hasOnly([request.auth.uid])
         && validName(request.resource.data.memberNames[request.auth.uid], 100)
         && request.resource.data.createdAt == request.time;
+
+      // 権限を変える：管理者が adminIds だけを変更でき、管理者にできるのはメンバーだけ
+      allow update: if isAdmin(teamId)
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['adminIds'])
+        && request.resource.data.adminIds is list
+        && request.resource.data.adminIds.toSet().difference(resource.data.memberIds.toSet()).size() == 0;
 
       // チームに参加する：まだメンバーでない人が、自分だけを追加できる
       allow update: if signedIn()
@@ -47,9 +67,15 @@ service cloud.firestore {
       allow delete: if false;
 
       match /tasks/{taskId} {
-        allow read: if isMember(teamId);
-        allow create: if isMember(teamId)
-          && request.resource.data.keys().hasOnly(['title', 'memo', 'createdAt', 'createdBy', 'createdByName'])
+        // 管理者はすべて、一般ユーザーは自分に割り振られた課題だけ読める
+        allow read: if isAdmin(teamId)
+          || (isMember(teamId) && resource.data.get('assigneeId', null) == request.auth.uid);
+        // 課題の登録と割り振りは管理者だけ。担当者はチームのメンバーでなければならない
+        allow create: if isAdmin(teamId)
+          && request.resource.data.keys().hasOnly(['title', 'memo', 'createdAt', 'createdBy', 'createdByName', 'assigneeId', 'assigneeName'])
+          && request.resource.data.assigneeId in teamData(teamId).memberIds
+          && request.resource.data.assigneeName is string
+          && request.resource.data.assigneeName.size() <= 100
           && validName(request.resource.data.title, 100)
           && request.resource.data.memo is string
           && request.resource.data.memo.size() <= 1000

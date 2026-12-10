@@ -5,7 +5,7 @@ import {
   onAuthStateChanged,
 } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js";
 import { auth, isConfigured } from "./firebase.js";
-import { watchMyTeams, createTeam, getTeam, joinTeam, inviteUrlOf } from "./teams.js";
+import { watchMyTeams, createTeam, getTeam, joinTeam, inviteUrlOf, isAdmin, setAdmin } from "./teams.js";
 import { watchTasks, addTask } from "./tasks.js";
 
 const $ = (id) => document.getElementById(id);
@@ -39,12 +39,17 @@ const joinForm = $("join-form");
 const joinInput = $("join-input");
 const teamSection = $("team-section");
 const teamTitle = $("team-title");
+const myRole = $("my-role");
+const memberMessage = $("member-message");
 const memberList = $("member-list");
 const inviteUrlInput = $("invite-url");
 const inviteCopyButton = $("invite-copy-button");
 const inviteCopyMessage = $("invite-copy-message");
 
 // 課題
+const taskFormSection = $("task-form-section");
+const taskListTitle = $("task-list-title");
+const assigneeSelect = $("task-assignee");
 const taskForm = $("task-form");
 const titleInput = $("task-title");
 const memoInput = $("task-memo");
@@ -58,6 +63,7 @@ const SELECTED_TEAM_KEY = "selectedTeamId";
 let currentUser = null;
 let teams = [];
 let selectedTeamId = null;
+let tasksAsAdmin = null; // 課題一覧を管理者として読んでいるか（権限が変わったら読み直す）
 let preferredTeamId = null; // 作成・参加した直後に選びたいチーム
 let pendingJoinId = new URLSearchParams(location.search).get("join");
 let unsubscribeTeams = null;
@@ -244,6 +250,8 @@ function onTeamsChanged(newTeams) {
     selectTeam(next);
   } else {
     teamSelect.value = selectedTeamId ?? "";
+    const team = currentTeam();
+    if (team && isAdmin(team, currentUser.uid) !== tasksAsAdmin) subscribeTasks(); // 権限が変わった
     renderTeam(); // メンバーが増えたときなどに表示を更新する
   }
 }
@@ -255,37 +263,88 @@ function selectTeam(teamId) {
     teamSelect.value = selectedTeamId;
   }
 
-  if (unsubscribeTasks) unsubscribeTasks();
-  unsubscribeTasks = null;
-  taskList.replaceChildren();
   formMessage.textContent = "";
-  listMessage.textContent = "";
   inviteCopyMessage.textContent = "";
-
-  if (selectedTeamId) {
-    unsubscribeTasks = watchTasks(selectedTeamId, renderTasks, (error) => {
-      console.error(error);
-      listMessage.textContent = "一覧の取得に失敗しました：" + error.message;
-    });
-  }
+  memberMessage.textContent = "";
+  subscribeTasks();
   renderTeam();
 }
 
+function currentTeam() {
+  return teams.find((t) => t.id === selectedTeamId) ?? null;
+}
+
+// 課題一覧を読み直す（管理者はすべて、一般ユーザーは自分に割り振られた課題だけ）
+function subscribeTasks() {
+  if (unsubscribeTasks) unsubscribeTasks();
+  unsubscribeTasks = null;
+  tasksAsAdmin = null;
+  taskList.replaceChildren();
+  listMessage.textContent = "";
+
+  const team = currentTeam();
+  if (!team || !currentUser) return;
+  tasksAsAdmin = isAdmin(team, currentUser.uid);
+  unsubscribeTasks = watchTasks(team.id, { uid: currentUser.uid, admin: tasksAsAdmin }, renderTasks, (error) => {
+    console.error(error);
+    listMessage.textContent = "一覧の取得に失敗しました：" + error.message;
+  });
+}
+
 function renderTeam() {
-  const team = teams.find((t) => t.id === selectedTeamId);
+  const team = currentTeam();
   teamSection.hidden = !team;
   if (!team) return;
 
+  const admin = isAdmin(team, currentUser.uid);
   teamTitle.textContent = team.name;
+  myRole.textContent = admin ? "あなたは管理者です。" : "あなたは一般ユーザーです。";
+
+  const nameOf = (uid) => team.memberNames?.[uid] ?? "名前なし";
   memberList.replaceChildren(
     ...team.memberIds.map((uid) => {
       const li = document.createElement("li");
-      li.textContent = team.memberNames?.[uid] ?? "名前なし";
-      if (uid === team.ownerId) li.textContent += "（作成者）";
+      const memberIsAdmin = isAdmin(team, uid);
+      li.textContent = nameOf(uid) + (uid === team.ownerId ? "（作成者・管理者）" : memberIsAdmin ? "（管理者）" : "（一般）");
+
+      // 管理者は他のメンバーの権限を変えられる（作成者は常に管理者）
+      if (admin && uid !== team.ownerId) {
+        const button = document.createElement("button");
+        button.type = "button";
+        button.textContent = memberIsAdmin ? "一般ユーザーにする" : "管理者にする";
+        button.addEventListener("click", () => changeRole(team.id, uid, !memberIsAdmin));
+        li.append(" ", button);
+      }
       return li;
     })
   );
+
+  // 課題の登録・割り振りは管理者だけ
+  taskFormSection.hidden = !admin;
+  taskListTitle.textContent = admin ? "チームの課題（すべて）" : "自分に割り振られた課題";
+  const selected = assigneeSelect.value;
+  assigneeSelect.replaceChildren(
+    ...team.memberIds.map((uid) => {
+      const option = document.createElement("option");
+      option.value = uid;
+      option.textContent = nameOf(uid);
+      return option;
+    })
+  );
+  if (team.memberIds.includes(selected)) assigneeSelect.value = selected;
+
   inviteUrlInput.value = inviteUrlOf(team.id);
+}
+
+async function changeRole(teamId, uid, makeAdmin) {
+  memberMessage.textContent = "変更しています…";
+  try {
+    await setAdmin(teamId, uid, makeAdmin);
+    memberMessage.textContent = "権限を変更しました。";
+  } catch (error) {
+    console.error(error);
+    memberMessage.textContent = "権限の変更に失敗しました：" + error.message;
+  }
 }
 
 async function submitTeam(event) {
@@ -336,7 +395,14 @@ async function submitTask(event) {
   taskSubmit.disabled = true;
   formMessage.textContent = "登録中…";
   try {
-    await addTask(selectedTeamId, currentUser, { title, memo: memoInput.value.trim() });
+    const team = currentTeam();
+    const assigneeId = assigneeSelect.value;
+    await addTask(selectedTeamId, currentUser, {
+      title,
+      memo: memoInput.value.trim(),
+      assigneeId,
+      assigneeName: team.memberNames?.[assigneeId] ?? "",
+    });
     taskForm.reset();
     formMessage.textContent = "登録しました。";
   } catch (error) {
@@ -359,10 +425,13 @@ function renderTask(task) {
   title.textContent = task.title;
   li.appendChild(title);
 
-  if (task.createdByName) {
-    const author = document.createElement("span");
-    author.textContent = "（登録：" + task.createdByName + "）";
-    li.appendChild(author);
+  const info = [];
+  if (task.assigneeName) info.push("担当：" + task.assigneeName);
+  if (task.createdByName) info.push("登録：" + task.createdByName);
+  if (info.length) {
+    const meta = document.createElement("span");
+    meta.textContent = "（" + info.join("、") + "）";
+    li.appendChild(meta);
   }
 
   if (task.memo) {
