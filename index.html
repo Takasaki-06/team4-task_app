@@ -3,55 +3,101 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="theme-color" content="#f4f7fb">
-  <title>Taskly | チームの課題管理</title>
+  <title>課題管理アプリ</title>
   <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
-  <main class="page-shell">
-    <section id="login-section" class="login-screen">
-      <div class="login-copy">
-        <div class="brand brand-large"><span class="brand-mark">✓</span><span>Taskly</span></div>
-        <p class="eyebrow">TEAM TASKS, MADE SIMPLE</p>
-        <h1>チームの「やること」を、<br><em>ひとつの場所</em>に。</h1>
-        <p class="login-description">授業やプロジェクトの課題を、チームで見やすく整理。次にやることが、いつでもすぐに分かります。</p>
-        <div class="login-points" aria-label="Tasklyの特徴"><span><b>01</b> チームで共有</span><span><b>02</b> 迷わず一覧</span><span><b>03</b> すぐに追加</span></div>
-      </div>
-      <div class="login-card card-surface">
-        <div class="login-icon">✓</div><h2>Tasklyへようこそ</h2>
-        <p id="login-guide">Google アカウントでログインして、チームの課題を始めましょう。</p>
-        <button type="button" id="login-button" class="button button-primary button-wide"><span class="google-g">G</span> Google でログイン</button>
-        <p id="login-message" class="status-message" role="status"></p><p class="login-note">ログインすると、参加中のチームだけが表示されます。</p>
-      </div>
+  <h1>課題管理アプリ</h1>
+
+  <!-- ログイン前に表示する -->
+  <section id="login-section">
+    <p id="login-guide">Google アカウントでログインしてください。</p>
+    <button type="button" id="login-button">Google でログイン</button>
+    <p id="login-message" role="status"></p>
+  </section>
+
+  <!-- ログイン中のユーザー -->
+  <section id="user-section" hidden>
+    <p><span id="user-name"></span> でログイン中</p>
+    <button type="button" id="logout-button">ログアウト</button>
+  </section>
+
+  <!-- ログイン後に表示する -->
+  <div id="app-section" hidden>
+
+    <!-- 招待 URL から開いたときに表示する（issue #19） -->
+    <section id="invite-section" hidden>
+      <h2>チームへの招待</h2>
+      <p id="invite-text"></p>
+      <button type="button" id="invite-join-button" hidden>参加する</button>
+      <button type="button" id="invite-cancel-button">閉じる</button>
+      <p id="invite-message" role="status"></p>
     </section>
 
-    <header id="user-section" class="topbar" hidden><a class="brand" href="#"><span class="brand-mark">✓</span><span>Taskly</span></a><div class="user-menu"><span class="user-avatar" id="user-avatar">U</span><span id="user-name"></span><button type="button" id="logout-button" class="button button-ghost">ログアウト</button></div></header>
+    <!-- チームの選択と作成 -->
+    <section>
+      <h2>チーム</h2>
+      <p id="team-empty" hidden>まだチームに参加していません。チームを作るか、メンバーから招待 URL をもらってください。</p>
+      <div id="team-select-area" hidden>
+        <label for="team-select">表示するチーム</label>
+        <select id="team-select"></select>
+      </div>
 
-    <div id="app-section" hidden><div class="app-layout">
-      <aside class="sidebar">
-        <div class="sidebar-heading"><span class="sidebar-label">MY TEAMS</span><span class="team-dot"></span></div>
-        <div id="team-select-area" class="team-picker" hidden><label for="team-select">表示するチーム</label><select id="team-select"></select></div>
-        <p id="team-empty" class="empty-sidebar" hidden>まだ参加中のチームがありません。</p>
-        <div class="sidebar-actions">
-          <form id="team-form" class="stack-form"><label for="team-name">新しいチームを作る</label><div class="input-with-button"><input type="text" id="team-name" maxlength="50" placeholder="チーム名" required><button type="submit" id="team-submit" class="button button-small">作成</button></div></form>
-          <form id="join-form" class="stack-form"><label for="join-input">招待 URL で参加する</label><input type="text" id="join-input" placeholder="招待 URL を貼り付け" required><button type="submit" class="button button-outline button-small">招待から参加</button></form>
-        </div><p id="team-message" class="status-message" role="status"></p>
-      </aside>
+      <form id="team-form">
+        <label for="team-name">新しいチームを作る</label>
+        <input type="text" id="team-name" maxlength="50" placeholder="チーム名" required>
+        <button type="submit" id="team-submit">作成</button>
+      </form>
 
-      <section class="main-content">
-        <section id="invite-section" class="invite-banner" hidden><div class="invite-icon">✦</div><div><strong>チームへの招待</strong><p id="invite-text"></p></div><div class="invite-actions"><button type="button" id="invite-join-button" class="button button-primary button-small" hidden>参加する</button><button type="button" id="invite-cancel-button" class="button button-ghost button-small">閉じる</button></div><p id="invite-message" class="status-message" role="status"></p></section>
+      <form id="join-form">
+        <label for="join-input">招待 URL で参加する</label>
+        <input type="text" id="join-input" placeholder="招待 URL を貼り付け" required>
+        <button type="submit">参加</button>
+      </form>
+      <p id="team-message" role="status"></p>
+    </section>
 
-        <div id="team-section" hidden>
-          <div class="content-heading"><div><p class="eyebrow">YOUR WORKSPACE</p><h1 id="team-title">チーム名</h1><p class="subheading">チームの課題を整理して、次の一歩へ。</p></div><button type="button" class="button button-outline" id="invite-copy-button">＋ メンバーを招待</button></div>
-          <section class="team-details card-surface"><div class="details-title"><span class="section-icon">◎</span><div><h2>チームメンバー</h2><p>一緒に課題へ取り組むメンバー</p></div></div><ul id="member-list" class="member-list"></ul><div class="invite-url-row"><label for="invite-url">招待 URL</label><div class="copy-field"><input type="text" id="invite-url" readonly><button type="button" id="invite-copy-button-secondary" class="button button-small">コピー</button></div><span id="invite-copy-message" class="status-message" role="status"></span></div></section>
-          <div class="workspace-grid">
-            <section class="task-create card-surface"><div class="section-heading"><span class="section-icon accent">＋</span><div><h2>新しい課題を追加</h2><p>チームで取り組む課題を登録します</p></div></div><form id="task-form"><label for="task-title">タイトル <span class="required">必須</span></label><input type="text" id="task-title" name="title" maxlength="100" placeholder="例：発表資料の構成を考える" required><label for="task-memo">メモ <span class="optional">任意</span></label><textarea id="task-memo" name="memo" maxlength="1000" placeholder="期限や担当など、補足があれば入力"></textarea><button type="submit" id="task-submit" class="button button-primary button-wide">課題を登録する <span>→</span></button><p id="form-message" class="status-message" role="status"></p></form></section>
-            <section class="task-list-panel card-surface"><div class="section-heading task-heading"><span class="section-icon">▤</span><div><h2>課題一覧</h2><p>チームで共有している課題</p></div><span class="list-badge">LIVE</span></div><ul id="task-list" class="task-list"></ul><p id="list-message" class="list-message"></p></section>
-          </div>
-        </div>
+    <!-- 選んでいるチーム -->
+    <div id="team-section" hidden>
+      <section>
+        <h2 id="team-title"></h2>
+        <h3>メンバー</h3>
+        <ul id="member-list"></ul>
+
+        <h3>招待 URL</h3>
+        <p>この URL を送ると、受け取った人がログインしてこのチームに参加できます。</p>
+        <input type="text" id="invite-url" readonly>
+        <button type="button" id="invite-copy-button">コピー</button>
+        <span id="invite-copy-message" role="status"></span>
       </section>
-    </div></div>
-  </main>
+
+      <!-- 課題の登録フォーム（issue #2） -->
+      <section>
+        <h2>課題を登録する</h2>
+        <form id="task-form">
+          <div>
+            <label for="task-title">タイトル（必須）</label>
+            <input type="text" id="task-title" name="title" maxlength="100" required>
+          </div>
+          <div>
+            <label for="task-memo">メモ</label>
+            <textarea id="task-memo" name="memo" maxlength="1000"></textarea>
+          </div>
+          <button type="submit" id="task-submit">登録</button>
+        </form>
+        <p id="form-message" role="status"></p>
+      </section>
+
+      <!-- チームの課題一覧 -->
+      <section>
+        <h2>課題一覧</h2>
+        <ul id="task-list"></ul>
+        <p id="list-message"></p>
+      </section>
+    </div>
+
+  </div>
+
   <script type="module" src="js/app.js"></script>
 </body>
 </html>
