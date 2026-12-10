@@ -7,101 +7,178 @@
   <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
-  <h1>課題管理アプリ</h1>
 
   <!-- ログイン前に表示する -->
-  <section id="login-section">
-    <p id="login-guide">Google アカウントでログインしてください。</p>
-    <button type="button" id="login-button">Google でログイン</button>
-    <p id="login-message" role="status"></p>
-  </section>
-
-  <!-- ログイン中のユーザー -->
-  <section id="user-section" hidden>
-    <p><span id="user-name"></span> でログイン中</p>
-    <button type="button" id="logout-button">ログアウト</button>
-  </section>
+  <main id="login-section" class="login">
+    <div class="card login-card">
+      <h1 class="logo">課題管理アプリ</h1>
+      <p id="login-guide">Google アカウントでログインしてください。</p>
+      <button type="button" id="login-button" class="button primary">Google でログイン</button>
+      <p id="login-message" class="message" role="status"></p>
+    </div>
+  </main>
 
   <!-- ログイン後に表示する -->
-  <div id="app-section" hidden>
+  <div id="app-section" class="app" hidden>
 
-    <!-- 招待 URL から開いたときに表示する（issue #19） -->
-    <section id="invite-section" hidden>
-      <h2>チームへの招待</h2>
-      <p id="invite-text"></p>
-      <button type="button" id="invite-join-button" hidden>参加する</button>
-      <button type="button" id="invite-cancel-button">閉じる</button>
-      <p id="invite-message" role="status"></p>
-    </section>
+    <!-- 画面上部：所属チーム・ユーザー名・権限 -->
+    <header class="topbar">
+      <span class="logo">課題管理アプリ</span>
 
-    <!-- チームの選択と作成 -->
-    <section>
-      <h2>チーム</h2>
-      <p id="team-empty" hidden>まだチームに参加していません。チームを作るか、メンバーから招待 URL をもらってください。</p>
-      <div id="team-select-area" hidden>
-        <label for="team-select">表示するチーム</label>
+      <div id="team-select-area" class="topbar-team" hidden>
+        <label for="team-select">所属チーム</label>
         <select id="team-select"></select>
       </div>
 
-      <form id="team-form">
-        <label for="team-name">新しいチームを作る</label>
-        <input type="text" id="team-name" maxlength="50" placeholder="チーム名" required>
-        <button type="submit" id="team-submit">作成</button>
-      </form>
+      <div id="user-section" class="topbar-user" hidden>
+        <span id="my-role" class="role-badge" hidden></span>
+        <span id="user-name" class="user-name"></span>
+        <button type="button" id="logout-button" class="button ghost small">ログアウト</button>
+      </div>
+    </header>
 
-      <form id="join-form">
-        <label for="join-input">招待 URL で参加する</label>
-        <input type="text" id="join-input" placeholder="招待 URL を貼り付け" required>
-        <button type="submit">参加</button>
-      </form>
-      <p id="team-message" role="status"></p>
-    </section>
+    <!-- 左側：タブの一覧 -->
+    <nav class="sidebar" aria-label="メニュー">
+      <div class="tab-list" role="tablist">
+        <button type="button" class="tab" role="tab" data-tab="tasks" id="tab-button-tasks">
+          <span class="tab-icon" aria-hidden="true">📋</span><span id="tasks-tab-label">持っている課題</span>
+        </button>
+        <button type="button" class="tab" role="tab" data-tab="assign" id="tab-button-assign">
+          <span class="tab-icon" aria-hidden="true">✏️</span>課題割り振り
+        </button>
+        <button type="button" class="tab" role="tab" data-tab="members" id="tab-button-members">
+          <span class="tab-icon" aria-hidden="true">👥</span>メンバー
+        </button>
+      </div>
 
-    <!-- 選んでいるチーム -->
-    <div id="team-section" hidden>
-      <section>
-        <h2 id="team-title"></h2>
-        <p id="my-role"></p>
-        <h3>メンバー</h3>
-        <ul id="member-list"></ul>
-        <p id="member-message" role="status"></p>
+      <!-- 左下：設定（招待 URL・チームの作成と参加） -->
+      <button type="button" class="tab settings-tab" role="tab" data-tab="settings" id="tab-button-settings" aria-label="設定">
+        <span class="tab-icon" aria-hidden="true">⚙️</span>設定
+      </button>
+    </nav>
 
-        <h3>招待 URL</h3>
-        <p>この URL を送ると、受け取った人がログインしてこのチームに参加できます。</p>
-        <input type="text" id="invite-url" readonly>
-        <button type="button" id="invite-copy-button">コピー</button>
-        <span id="invite-copy-message" role="status"></span>
+    <main class="content">
+
+      <!-- 招待 URL から開いたときに表示する（issue #19） -->
+      <section id="invite-section" class="card banner" hidden>
+        <h2>チームへの招待</h2>
+        <p id="invite-text"></p>
+        <div class="row">
+          <button type="button" id="invite-join-button" class="button primary" hidden>参加する</button>
+          <button type="button" id="invite-cancel-button" class="button ghost">閉じる</button>
+        </div>
+        <p id="invite-message" class="message" role="status"></p>
       </section>
 
-      <!-- 課題の登録と割り振り（管理者だけに表示する） -->
-      <section id="task-form-section" hidden>
-        <h2>課題を登録して割り振る</h2>
-        <form id="task-form">
-          <div>
-            <label for="task-title">タイトル（必須）</label>
-            <input type="text" id="task-title" name="title" maxlength="100" required>
+      <p id="team-message" class="message" role="status"></p>
+
+      <p id="team-empty" class="card empty" hidden>
+        まだチームに参加していません。設定からチームを作るか、メンバーからもらった招待 URL で参加してください。
+      </p>
+
+      <!-- 選んでいるチームのタブ -->
+      <div id="team-section" hidden>
+
+        <!-- 持っている課題（看板ボードは今後実装） -->
+        <section class="panel" id="tab-tasks" role="tabpanel" hidden>
+          <div class="panel-head">
+            <h2 id="task-list-title">課題一覧</h2>
+            <!-- 課題の重みの上限（今後実装） -->
+            <div class="capacity" title="課題の重みづけは今後実装予定です">
+              <span>持てる重み</span>
+              <div class="capacity-bar"><div class="capacity-fill"></div></div>
+              <span class="muted">― / ―</span>
+            </div>
           </div>
-          <div>
-            <label for="task-assignee">担当者（必須）</label>
-            <select id="task-assignee" required></select>
+
+          <div class="board">
+            <div class="board-column">
+              <h3 class="column-title">未着手</h3>
+              <ul id="task-list" class="task-cards"></ul>
+              <p id="list-message" class="muted"></p>
+            </div>
+            <div class="board-column placeholder">
+              <h3 class="column-title">進行中</h3>
+              <p class="muted">看板ボードは今後実装予定です</p>
+            </div>
+            <div class="board-column placeholder">
+              <h3 class="column-title">完了</h3>
+              <p class="muted">看板ボードは今後実装予定です</p>
+            </div>
           </div>
-          <div>
-            <label for="task-memo">メモ</label>
-            <textarea id="task-memo" name="memo" maxlength="1000"></textarea>
+        </section>
+
+        <!-- 課題の登録と割り振り（管理者だけ） -->
+        <section class="panel" id="tab-assign" role="tabpanel" hidden>
+          <div id="task-form-section">
+            <h2>課題を登録して割り振る</h2>
+            <form id="task-form" class="card form">
+              <label for="task-title">タイトル（必須）</label>
+              <input type="text" id="task-title" name="title" maxlength="100" required>
+
+              <div class="form-row">
+                <div>
+                  <label for="task-assignee">担当者（必須）</label>
+                  <select id="task-assignee" required></select>
+                </div>
+                <div>
+                  <label for="task-weight">重み（今後実装）</label>
+                  <select id="task-weight" disabled>
+                    <option>―</option>
+                  </select>
+                </div>
+              </div>
+
+              <label for="task-memo">メモ</label>
+              <textarea id="task-memo" name="memo" maxlength="1000" rows="4"></textarea>
+
+              <div class="row">
+                <button type="submit" id="task-submit" class="button primary">登録</button>
+                <p id="form-message" class="message" role="status"></p>
+              </div>
+            </form>
           </div>
-          <button type="submit" id="task-submit">登録</button>
+        </section>
+
+        <!-- メンバー -->
+        <section class="panel" id="tab-members" role="tabpanel" hidden>
+          <h2>メンバー（<span id="team-title"></span>）</h2>
+          <ul id="member-list" class="member-list card"></ul>
+          <p id="member-message" class="message" role="status"></p>
+        </section>
+      </div>
+
+      <!-- 設定 -->
+      <section class="panel" id="tab-settings" role="tabpanel" hidden>
+        <h2>設定</h2>
+
+        <div id="invite-url-area" class="card" hidden>
+          <h3>招待 URL</h3>
+          <p class="muted">この URL を送ると、受け取った人がログインしてこのチームに参加できます。</p>
+          <div class="row">
+            <input type="text" id="invite-url" readonly>
+            <button type="button" id="invite-copy-button" class="button primary">コピー</button>
+          </div>
+          <p id="invite-copy-message" class="message" role="status"></p>
+        </div>
+
+        <form id="join-form" class="card">
+          <h3><label for="join-input">招待 URL で参加する</label></h3>
+          <div class="row">
+            <input type="text" id="join-input" placeholder="招待 URL を貼り付け" required>
+            <button type="submit" class="button">参加</button>
+          </div>
         </form>
-        <p id="form-message" role="status"></p>
-      </section>
 
-      <!-- 課題一覧（管理者はすべて、一般ユーザーは自分の課題だけ） -->
-      <section>
-        <h2 id="task-list-title">課題一覧</h2>
-        <ul id="task-list"></ul>
-        <p id="list-message"></p>
+        <form id="team-form" class="card">
+          <h3><label for="team-name">新しいチームを作る</label></h3>
+          <div class="row">
+            <input type="text" id="team-name" maxlength="50" placeholder="チーム名" required>
+            <button type="submit" id="team-submit" class="button">作成</button>
+          </div>
+        </form>
       </section>
-    </div>
-
+    </main>
   </div>
 
   <script type="module" src="js/app.js"></script>

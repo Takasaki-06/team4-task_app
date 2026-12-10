@@ -58,7 +58,15 @@ const formMessage = $("form-message");
 const taskList = $("task-list");
 const listMessage = $("list-message");
 
+// タブ
+const tabButtons = document.querySelectorAll("[data-tab]");
+const assignTabButton = $("tab-button-assign");
+const tasksTabLabel = $("tasks-tab-label");
+const inviteUrlArea = $("invite-url-area");
+
 const SELECTED_TEAM_KEY = "selectedTeamId";
+const TEAM_TABS = ["tasks", "assign", "members"]; // チームを選んでいるときだけ使えるタブ
+let activeTab = "tasks";
 
 let currentUser = null;
 let teams = [];
@@ -95,6 +103,29 @@ function start() {
   inviteCopyButton.addEventListener("click", copyInviteUrl);
 
   taskForm.addEventListener("submit", submitTask);
+
+  tabButtons.forEach((button) => button.addEventListener("click", () => showTab(button.dataset.tab)));
+  showTab(activeTab);
+}
+
+// ---------- タブ ----------
+
+function showTab(name) {
+  const team = currentTeam();
+  const admin = team && currentUser ? isAdmin(team, currentUser.uid) : false;
+  // チームがなければ設定だけ、一般ユーザーは課題割り振りを開けない
+  if (TEAM_TABS.includes(name) && !team) name = "settings";
+  if (name === "assign" && !admin) name = "tasks";
+
+  activeTab = name;
+  tabButtons.forEach((button) => {
+    const active = button.dataset.tab === name;
+    button.classList.toggle("active", active);
+    button.setAttribute("aria-selected", String(active));
+  });
+  for (const tab of [...TEAM_TABS, "settings"]) {
+    $("tab-" + tab).hidden = tab !== name;
+  }
 }
 
 // ---------- ログイン ----------
@@ -199,7 +230,7 @@ function submitJoinUrl(event) {
   joinForm.reset();
   pendingJoinId = teamId;
   showInvite();
-  inviteSection.scrollIntoView();
+  inviteSection.scrollIntoView({ block: "nearest" });
 }
 
 // 「…?join=チームID」の形の URL からチーム ID を取り出す（取り出せなければ null）
@@ -293,12 +324,23 @@ function subscribeTasks() {
 
 function renderTeam() {
   const team = currentTeam();
+  const hadTeam = !teamSection.hidden;
   teamSection.hidden = !team;
-  if (!team) return;
+  inviteUrlArea.hidden = !team;
+  myRole.hidden = !team;
+  for (const tab of TEAM_TABS) $("tab-button-" + tab).hidden = !team;
+  if (!team) {
+    showTab("settings");
+    return;
+  }
 
   const admin = isAdmin(team, currentUser.uid);
   teamTitle.textContent = team.name;
-  myRole.textContent = admin ? "あなたは管理者です。" : "あなたは一般ユーザーです。";
+  myRole.textContent = admin ? "管理者" : "一般";
+  myRole.classList.toggle("admin", admin);
+  assignTabButton.hidden = !admin;
+  tasksTabLabel.textContent = admin ? "課題一覧" : "持っている課題";
+  showTab(hadTeam ? activeTab : "tasks"); // チームを選んだ直後は課題一覧を開く
 
   const nameOf = (uid) => team.memberNames?.[uid] ?? "名前なし";
   memberList.replaceChildren(
