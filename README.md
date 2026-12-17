@@ -75,6 +75,7 @@
 |---|---|---|
 | `title` | string | 課題のタイトル（必須、100文字まで） |
 | `memo` | string | メモ（1000文字まで、空でもよい） |
+| `deadline` | string | 期限（任意、`YYYY-MM-DD`形式） |
 | `createdAt` | timestamp | 登録日時（サーバー側の時刻） |
 | `createdBy` | string | 登録したユーザーの UID |
 | `createdByName` | string | 登録したユーザーの表示名 |
@@ -89,6 +90,7 @@
 - チームの一覧に出るのは、自分が参加しているチームだけ
 - チーム ID（招待 URL）を知っているログイン中のユーザーは、チーム名を見ることと、自分をメンバーに追加することだけができる
 - 課題の `createdBy`、チームの `ownerId` は自分の UID でなければ登録できない（他人になりすませない）
+- 課題の `deadline` は任意で、`YYYY-MM-DD` 形式に限る
 - チーム名の変更、課題の編集、チームや課題の削除は不可
 
 ルールを変更したときは、`firestore.rules` を更新したうえで、Firebase コンソールの「Firestore Database → ルール」にも同じ内容を貼り付けて公開してください。
