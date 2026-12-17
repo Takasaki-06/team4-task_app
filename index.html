@@ -85,10 +85,10 @@
           <div class="panel-head">
             <h2 id="task-list-title">課題一覧</h2>
             <!-- 自分が持っている課題（完了以外）の重みの合計。上限は今後設定する -->
-            <div class="capacity" title="完了していない自分の課題の重みの合計です（上限は今後設定します）">
+            <div class="capacity" id="capacity" title="完了していない自分の課題の重みの合計と、持てる重みの上限です">
               <span>持っている重み</span>
-              <div class="capacity-bar"><div class="capacity-fill"></div></div>
-              <span><strong id="my-weight">0</strong><span class="muted"> / 上限 ―</span></span>
+              <div class="capacity-bar"><div class="capacity-fill" id="capacity-fill"></div></div>
+              <span><strong id="my-weight">0</strong><span class="muted"> / 上限 <span id="my-limit">なし</span></span></span>
             </div>
           </div>
 
@@ -117,6 +117,7 @@
                   <select id="task-weight" required></select>
                 </div>
               </div>
+              <p id="assignee-load" class="muted"></p>
 
               <label for="task-deadline">期限（任意）</label>
               <input type="date" id="task-deadline" name="deadline">
@@ -135,6 +136,7 @@
         <!-- メンバー -->
         <section class="panel" id="tab-members" role="tabpanel" hidden>
           <h2>メンバー（<span id="team-title"></span>）</h2>
+          <p class="muted">持てる重みの上限（1〜30）を決めると、上限を超える課題は割り振れなくなります。空欄にすると上限なしです。</p>
           <ul id="member-list" class="member-list card"></ul>
           <p id="member-message" class="message" role="status"></p>
         </section>

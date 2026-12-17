@@ -300,3 +300,16 @@ select:disabled { color: var(--muted); background: #f6efe8; }
   .board { grid-template-columns: 1fr; }
   .form-row { grid-template-columns: 1fr; }
 }
+
+/* ===== 重みの上限 ===== */
+.member-name { font-weight: 600; }
+.member-tools { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; justify-content: flex-end; }
+.limit-form { display: flex; align-items: center; gap: 6px; }
+.limit-form input { width: 72px; padding: 4px 8px; }
+.capacity.over .capacity-fill { background: #d9534f; }
+.capacity.over strong { color: #c0392b; }
+#assignee-load { margin: 0 0 10px; }
+#assignee-load.over { color: #c0392b; font-weight: 600; }
+.member-list li { flex-wrap: wrap; }
+.limit-form span, .limit-form button, .member-tools button { white-space: nowrap; }
+.member-name { white-space: nowrap; }

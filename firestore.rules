@@ -64,6 +64,15 @@ service cloud.firestore {
         && request.resource.data.memberNames.diff(resource.data.memberNames).affectedKeys().hasOnly([request.auth.uid])
         && validName(request.resource.data.memberNames[request.auth.uid], 100);
 
+      // 重みの上限を決める：メンバーが weightLimits だけを変更できる（管理者だけにするかは今後決める）
+      // 上限を決められるのはメンバーの分だけで、値は 1〜30 の整数
+      allow update: if isMember(teamId)
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['weightLimits'])
+        && request.resource.data.weightLimits is map
+        && request.resource.data.weightLimits.keys().toSet().difference(resource.data.memberIds.toSet()).size() == 0
+        && request.resource.data.weightLimits.values().hasOnly([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15,
+                                                                 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30]);
+
       allow delete: if false;
 
       match /tasks/{taskId} {
