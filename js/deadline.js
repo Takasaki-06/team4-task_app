@@ -23,3 +23,14 @@ export function formatDeadline(deadline) {
   const [year, month, day] = deadline.split("-").map(Number);
   return `期限：${year}年${month}月${day}日`;
 }
+
+// 今日の日付（この端末の日付）を YYYY-MM-DD で返す。
+export function todayString(now = new Date()) {
+  const pad = (n) => String(n).padStart(2, "0");
+  return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+}
+
+// 期限の日を過ぎていれば期限切れ（期限の当日はまだ期限内）。YYYY-MM-DD は文字列のまま比べられる。
+export function isOverdue(deadline, today = todayString()) {
+  return isValidDeadline(deadline) && deadline < today;
+}

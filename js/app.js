@@ -18,7 +18,7 @@ import {
   WEIGHT_LIMIT_MAX,
 } from "./teams.js";
 import { watchTasks, addTask, setTaskStatus, setTaskWeight, STATUSES, statusOf, WEIGHTS, weightOf } from "./tasks.js";
-import { formatDeadline, normalizeDeadline } from "./deadline.js";
+import { formatDeadline, normalizeDeadline, isOverdue } from "./deadline.js";
 
 const $ = (id) => document.getElementById(id);
 
@@ -702,6 +702,15 @@ function renderTask(task, columnIndex) {
     weight.className = "weight-badge";
     weight.textContent = "重み " + weightOf(task);
     li.appendChild(weight);
+  }
+
+  // 完了していない課題で期限の日を過ぎていたら「期限切れ」を出す
+  if (statusOf(task) !== "done" && isOverdue(task.deadline)) {
+    li.classList.add("overdue");
+    const overdue = document.createElement("span");
+    overdue.className = "overdue-label";
+    overdue.textContent = "期限切れ";
+    li.prepend(overdue);
   }
 
   if (task.deadline) {

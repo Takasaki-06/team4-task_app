@@ -2,3 +2,23 @@
 .task-deadline {
   color: var(--muted);
 }
+
+/* 期限切れ（完了していない課題で、期限の日を過ぎたもの） */
+.task-cards li.overdue {
+  border-left-color: #c0392b;
+  background: #fff5f3;
+}
+.task-cards li.overdue .task-deadline {
+  color: #c0392b;
+  font-weight: 600;
+}
+.task-cards .overdue-label {
+  display: inline-block;
+  margin: 2px 0 4px;
+  padding: 1px 8px;
+  border-radius: 6px;
+  background: #c0392b;
+  color: #fff;
+  font-size: 0.75rem;
+  font-weight: 700;
+}
