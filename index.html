@@ -6,6 +6,7 @@
   <title>Omosa</title>
   <link rel="stylesheet" href="css/style.css">
   <link rel="stylesheet" href="css/deadline.css">
+  <link rel="stylesheet" href="css/notification.css">
 </head>
 <body>
 
@@ -94,6 +95,7 @@
 
           <p id="list-message" class="message"></p>
           <p class="muted">カードをドラッグするか、カードの ◀ ▶ ボタンで列を移動できます。</p>
+          <div id="task-notification" class="task-notification" role="status" aria-live="polite" hidden></div>
 
           <!-- 看板ボード：列（未着手・進行中・完了）は js/app.js で作る -->
           <div id="board" class="board"></div>

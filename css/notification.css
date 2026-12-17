@@ -1,0 +1,15 @@
+/* ===== 期限通知 ===== */
+.task-notification {
+  margin: 12px 0;
+  padding: 10px 14px;
+  border: 1px solid #e5b15b;
+  border-radius: var(--radius);
+  background: #fff7df;
+  color: var(--text);
+}
+
+.task-notification > strong { display: block; }
+.task-notification ul { margin: 4px 0 0; padding-left: 20px; }
+.task-notification li { margin: 2px 0; }
+.task-notification li strong { margin-right: 8px; }
+.task-notification li span { color: var(--muted); }
