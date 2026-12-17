@@ -66,7 +66,7 @@ export function addTask(teamId, user, { title, memo, deadline, assigneeId, assig
   });
 }
 
-// 課題の重みを変える（管理者と、その課題の担当者ができる。区分けは今後見直す）
+// 課題の重みを変える（管理者だけができる）
 export function setTaskWeight(teamId, taskId, weight) {
   return updateDoc(doc(tasksRef(teamId), taskId), { weight });
 }

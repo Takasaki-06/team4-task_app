@@ -407,13 +407,21 @@ function renderMembers() {
       const tools = document.createElement("div");
       tools.className = "member-tools";
 
-      // 持っている重み（一般ユーザーは他の人の課題が見えないので自分の分だけ）と上限の入力
+      // 持っている重み（一般ユーザーは他の人の課題が見えないので自分の分だけ）と上限
+      // 上限を変えられるのは管理者だけ。一般ユーザーには上限を表示だけする
+      const canSeeLoad = tasksAsAdmin || uid === currentUser.uid;
+      const loadText = "重み " + (canSeeLoad ? loadOf(uid) : "―") + " / 上限";
+      if (!admin) {
+        const limitText = document.createElement("span");
+        limitText.className = "muted";
+        limitText.textContent = `${loadText} ${weightLimitOf(team, uid) ?? "なし"}`;
+        tools.append(limitText);
+      }
       const limitForm = document.createElement("form");
       limitForm.className = "limit-form";
       const load = document.createElement("span");
       load.className = "muted";
-      const canSeeLoad = tasksAsAdmin || uid === currentUser.uid;
-      load.textContent = "重み " + (canSeeLoad ? loadOf(uid) : "―") + " / 上限";
+      load.textContent = loadText;
       const input = document.createElement("input");
       input.type = "number";
       input.min = "1";
@@ -429,7 +437,7 @@ function renderMembers() {
         event.preventDefault();
         changeWeightLimit(team.id, uid, input.value.trim());
       });
-      tools.append(limitForm);
+      if (admin) tools.append(limitForm);
 
       // 管理者は他のメンバーの権限を変えられる（作成者は常に管理者）
       if (admin && uid !== team.ownerId) {
@@ -447,6 +455,7 @@ function renderMembers() {
 }
 
 async function changeWeightLimit(teamId, uid, text) {
+  if (!isAdmin(currentTeam(), currentUser.uid)) return; // 上限を決められるのは管理者だけ
   const limit = text === "" ? null : Number(text);
   if (limit !== null && !(Number.isInteger(limit) && limit >= 1 && limit <= WEIGHT_LIMIT_MAX)) {
     memberMessage.textContent = `上限は 1〜${WEIGHT_LIMIT_MAX} の整数で入力してください（空欄で上限なし）。`;
@@ -687,8 +696,8 @@ function renderTask(task, columnIndex) {
     li.appendChild(meta);
   }
 
-  // 重みは、動かせる人にはカード下のセレクトで、それ以外の人には表示だけ
-  if (!canMove(task)) {
+  // 重みは、管理者にはカード下のセレクトで変更でき、一般ユーザーには表示だけ
+  if (!tasksAsAdmin) {
     const weight = document.createElement("span");
     weight.className = "weight-badge";
     weight.textContent = "重み " + weightOf(task);
@@ -721,7 +730,7 @@ function renderTask(task, columnIndex) {
     actions.className = "card-actions";
     const prev = STATUSES[columnIndex - 1];
     const next = STATUSES[columnIndex + 1];
-    actions.append(weightPicker(task));
+    if (tasksAsAdmin) actions.append(weightPicker(task));
     if (prev) actions.append(moveButton("◀ " + prev.label, () => moveTask(task, prev.id)));
     if (next) actions.append(moveButton(next.label + " ▶", () => moveTask(task, next.id)));
     li.appendChild(actions);
@@ -739,6 +748,7 @@ function weightPicker(task) {
   select.value = String(weightOf(task));
   select.addEventListener("change", async () => {
     listMessage.textContent = "";
+    if (!tasksAsAdmin) return; // 重みを変えられるのは管理者だけ
     const newWeight = Number(select.value);
     const over = statusOf(task) !== "done" && overLimitMessage(task.assigneeId, newWeight, task.id);
     if (over) {
