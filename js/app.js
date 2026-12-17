@@ -6,7 +6,7 @@ import {
 } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js";
 import { auth, isConfigured } from "./firebase.js";
 import { watchMyTeams, createTeam, getTeam, joinTeam, inviteUrlOf, isAdmin, setAdmin } from "./teams.js";
-import { watchTasks, addTask, setTaskStatus, STATUSES, statusOf } from "./tasks.js";
+import { watchTasks, addTask, setTaskStatus, setTaskWeight, STATUSES, statusOf, WEIGHTS, weightOf } from "./tasks.js";
 
 const $ = (id) => document.getElementById(id);
 
@@ -56,6 +56,8 @@ const memoInput = $("task-memo");
 const taskSubmit = $("task-submit");
 const formMessage = $("form-message");
 const board = $("board");
+const weightSelect = $("task-weight");
+const myWeight = $("my-weight");
 const listMessage = $("list-message");
 
 // タブ
@@ -103,6 +105,8 @@ function start() {
   inviteCopyButton.addEventListener("click", copyInviteUrl);
 
   taskForm.addEventListener("submit", submitTask);
+  weightSelect.replaceChildren(...WEIGHTS.map((w) => new Option(w.label, w.value)));
+  weightSelect.value = "1";
 
   tabButtons.forEach((button) => button.addEventListener("click", () => showTab(button.dataset.tab)));
   showTab(activeTab);
@@ -444,8 +448,10 @@ async function submitTask(event) {
       memo: memoInput.value.trim(),
       assigneeId,
       assigneeName: team.memberNames?.[assigneeId] ?? "",
+      weight: Number(weightSelect.value),
     });
     taskForm.reset();
+    weightSelect.value = "1";
     formMessage.textContent = "登録しました。";
   } catch (error) {
     console.error(error);
@@ -493,6 +499,12 @@ function renderTasks(tasks) {
     })
   );
   listMessage.textContent = tasks.length === 0 ? "まだ課題はありません。" : "";
+
+  // 自分が担当で、まだ完了していない課題の重みの合計
+  const uid = currentUser?.uid;
+  myWeight.textContent = tasks
+    .filter((task) => task.assigneeId === uid && statusOf(task) !== "done")
+    .reduce((sum, task) => sum + weightOf(task), 0);
 }
 
 // 管理者はすべての課題を、一般ユーザーは自分が担当の課題を動かせる
@@ -527,6 +539,14 @@ function renderTask(task, columnIndex) {
     li.appendChild(meta);
   }
 
+  // 重みは、動かせる人にはカード下のセレクトで、それ以外の人には表示だけ
+  if (!canMove(task)) {
+    const weight = document.createElement("span");
+    weight.className = "weight-badge";
+    weight.textContent = "重み " + weightOf(task);
+    li.appendChild(weight);
+  }
+
   if (task.memo) {
     const memo = document.createElement("p");
     memo.textContent = task.memo;
@@ -546,12 +566,33 @@ function renderTask(task, columnIndex) {
     actions.className = "card-actions";
     const prev = STATUSES[columnIndex - 1];
     const next = STATUSES[columnIndex + 1];
+    actions.append(weightPicker(task));
     if (prev) actions.append(moveButton("◀ " + prev.label, () => moveTask(task, prev.id)));
     if (next) actions.append(moveButton(next.label + " ▶", () => moveTask(task, next.id)));
     li.appendChild(actions);
   }
 
   return li;
+}
+
+// カード上で重みを変えるセレクト
+function weightPicker(task) {
+  const select = document.createElement("select");
+  select.className = "weight-picker";
+  select.setAttribute("aria-label", "重み");
+  select.append(...WEIGHTS.map((w) => new Option("重み " + w.value, w.value)));
+  select.value = String(weightOf(task));
+  select.addEventListener("change", async () => {
+    listMessage.textContent = "";
+    try {
+      await setTaskWeight(selectedTeamId, task.id, Number(select.value));
+    } catch (error) {
+      console.error(error);
+      listMessage.textContent = "重みの変更に失敗しました：" + error.message;
+      select.value = String(weightOf(task));
+    }
+  });
+  return select;
 }
 
 function moveButton(text, onClick) {

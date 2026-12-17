@@ -83,11 +83,11 @@
         <section class="panel" id="tab-tasks" role="tabpanel" hidden>
           <div class="panel-head">
             <h2 id="task-list-title">課題一覧</h2>
-            <!-- 課題の重みの上限（今後実装） -->
-            <div class="capacity" title="課題の重みづけは今後実装予定です">
-              <span>持てる重み</span>
+            <!-- 自分が持っている課題（完了以外）の重みの合計。上限は今後設定する -->
+            <div class="capacity" title="完了していない自分の課題の重みの合計です（上限は今後設定します）">
+              <span>持っている重み</span>
               <div class="capacity-bar"><div class="capacity-fill"></div></div>
-              <span class="muted">― / ―</span>
+              <span><strong id="my-weight">0</strong><span class="muted"> / 上限 ―</span></span>
             </div>
           </div>
 
@@ -112,10 +112,8 @@
                   <select id="task-assignee" required></select>
                 </div>
                 <div>
-                  <label for="task-weight">重み（今後実装）</label>
-                  <select id="task-weight" disabled>
-                    <option>―</option>
-                  </select>
+                  <label for="task-weight">重み</label>
+                  <select id="task-weight" required></select>
                 </div>
               </div>
 
