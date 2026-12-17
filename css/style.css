@@ -196,7 +196,9 @@ select:disabled { color: var(--muted); background: #f6efe8; }
   padding: 12px;
   min-height: 200px;
 }
-.board-column.placeholder { opacity: 0.6; }
+.board-column.drop-target { outline: 2px dashed var(--primary); background: var(--primary-soft); }
+.board-column[data-status="doing"] .task-cards li { border-left-color: var(--accent); }
+.board-column[data-status="done"] .task-cards li { border-left-color: #9bb87a; opacity: 0.8; }
 .column-title { font-size: 0.9rem; color: var(--muted); }
 
 .task-cards { display: flex; flex-direction: column; gap: 8px; }
@@ -211,6 +213,21 @@ select:disabled { color: var(--muted); background: #f6efe8; }
 .task-cards strong { display: block; }
 .task-cards span { display: block; font-size: 0.8rem; color: var(--muted); }
 .task-cards p { margin: 6px 0 0; font-size: 0.9rem; white-space: pre-wrap; }
+.task-cards li[draggable="true"] { cursor: grab; }
+.task-cards li.dragging { opacity: 0.4; }
+.card-actions { display: flex; justify-content: space-between; gap: 6px; margin-top: 8px; }
+.card-actions button {
+  font: inherit;
+  font-size: 0.75rem;
+  padding: 2px 8px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--bg);
+  color: var(--muted);
+  cursor: pointer;
+}
+.card-actions button:last-child { margin-left: auto; }
+.card-actions button:hover { border-color: var(--primary); color: var(--primary-dark); }
 
 /* ===== 課題割り振りフォーム ===== */
 .form { max-width: 560px; display: flex; flex-direction: column; gap: 4px; }

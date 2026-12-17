@@ -72,7 +72,8 @@ service cloud.firestore {
           || (isMember(teamId) && resource.data.get('assigneeId', null) == request.auth.uid);
         // 課題の登録と割り振りは管理者だけ。担当者はチームのメンバーでなければならない
         allow create: if isAdmin(teamId)
-          && request.resource.data.keys().hasOnly(['title', 'memo', 'createdAt', 'createdBy', 'createdByName', 'assigneeId', 'assigneeName'])
+          && request.resource.data.keys().hasOnly(['title', 'memo', 'createdAt', 'createdBy', 'createdByName', 'assigneeId', 'assigneeName', 'status'])
+          && request.resource.data.get('status', 'todo') in ['todo', 'doing', 'done']
           && request.resource.data.assigneeId in teamData(teamId).memberIds
           && request.resource.data.assigneeName is string
           && request.resource.data.assigneeName.size() <= 100
@@ -83,7 +84,12 @@ service cloud.firestore {
           && request.resource.data.createdBy == request.auth.uid
           && request.resource.data.createdByName is string
           && request.resource.data.createdByName.size() <= 100;
-        allow update, delete: if false;
+        // 看板ボードの列（状態）を変える：管理者と、その課題の担当者だけ。状態以外は変えられない
+        allow update: if (isAdmin(teamId)
+            || (isMember(teamId) && resource.data.get('assigneeId', null) == request.auth.uid))
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status'])
+          && request.resource.data.status in ['todo', 'doing', 'done'];
+        allow delete: if false;
       }
     }
   }

@@ -1,7 +1,9 @@
 // 課題のデータ操作（チームごとに teams/{teamId}/tasks に保存する）
 import {
   collection,
+  doc,
   addDoc,
+  updateDoc,
   query,
   where,
   orderBy,
@@ -12,6 +14,14 @@ import { db } from "./firebase.js";
 import { displayNameOf } from "./teams.js";
 
 const tasksRef = (teamId) => collection(db, "teams", teamId, "tasks");
+
+// 看板ボードの列（課題の状態）。状態のない古い課題は「未着手」として扱う
+export const STATUSES = [
+  { id: "todo", label: "未着手" },
+  { id: "doing", label: "進行中" },
+  { id: "done", label: "完了" },
+];
+export const statusOf = (task) => (STATUSES.some((s) => s.id === task.status) ? task.status : "todo");
 
 // 課題一覧をリアルタイムで受け取る
 // 管理者はチームの課題をすべて、一般ユーザーは自分に割り振られた課題だけを受け取る
@@ -40,5 +50,11 @@ export function addTask(teamId, user, { title, memo, assigneeId, assigneeName })
     createdByName: displayNameOf(user),
     assigneeId,
     assigneeName,
+    status: "todo",
   });
+}
+
+// 課題の状態（看板ボードの列）を変える（管理者と、その課題の担当者ができる）
+export function setTaskStatus(teamId, taskId, status) {
+  return updateDoc(doc(tasksRef(teamId), taskId), { status });
 }

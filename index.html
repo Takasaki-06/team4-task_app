@@ -91,21 +91,11 @@
             </div>
           </div>
 
-          <div class="board">
-            <div class="board-column">
-              <h3 class="column-title">未着手</h3>
-              <ul id="task-list" class="task-cards"></ul>
-              <p id="list-message" class="muted"></p>
-            </div>
-            <div class="board-column placeholder">
-              <h3 class="column-title">進行中</h3>
-              <p class="muted">看板ボードは今後実装予定です</p>
-            </div>
-            <div class="board-column placeholder">
-              <h3 class="column-title">完了</h3>
-              <p class="muted">看板ボードは今後実装予定です</p>
-            </div>
-          </div>
+          <p id="list-message" class="message"></p>
+          <p class="muted">カードをドラッグするか、カードの ◀ ▶ ボタンで列を移動できます。</p>
+
+          <!-- 看板ボード：列（未着手・進行中・完了）は js/app.js で作る -->
+          <div id="board" class="board"></div>
         </section>
 
         <!-- 課題の登録と割り振り（管理者だけ） -->
