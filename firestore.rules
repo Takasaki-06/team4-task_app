@@ -81,7 +81,7 @@ service cloud.firestore {
           || (isMember(teamId) && resource.data.get('assigneeId', null) == request.auth.uid);
         // 課題の登録と割り振りは管理者だけ。担当者はチームのメンバーでなければならない
         allow create: if isAdmin(teamId)
-          && request.resource.data.keys().hasOnly(['title', 'memo', 'createdAt', 'createdBy', 'createdByName', 'assigneeId', 'assigneeName', 'status', 'weight'])
+          && request.resource.data.keys().hasOnly(['title', 'memo', 'deadline', 'createdAt', 'createdBy', 'createdByName', 'assigneeId', 'assigneeName', 'status', 'weight'])
           && request.resource.data.get('status', 'todo') in ['todo', 'doing', 'done']
           && request.resource.data.get('weight', 1) in [1, 2, 3, 4, 5]
           && request.resource.data.assigneeId in teamData(teamId).memberIds
@@ -90,6 +90,9 @@ service cloud.firestore {
           && validName(request.resource.data.title, 100)
           && request.resource.data.memo is string
           && request.resource.data.memo.size() <= 1000
+          && (request.resource.data.get('deadline', null) == null
+            || (request.resource.data.get('deadline', null) is string
+              && request.resource.data.get('deadline', null).matches('^[0-9]{4}-((0[13578]|1[02])-(0[1-9]|[12][0-9]|3[01])|(0[469]|11)-(0[1-9]|[12][0-9]|30)|02-(0[1-9]|1[0-9]|2[0-9]))$')))
           && request.resource.data.createdAt == request.time
           && request.resource.data.createdBy == request.auth.uid
           && request.resource.data.createdByName is string

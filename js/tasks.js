@@ -51,7 +51,7 @@ export function watchTasks(teamId, { uid, admin }, onChange, onError) {
 }
 
 // チームに課題を登録し、メンバーに割り振る（管理者だけができる）
-export function addTask(teamId, user, { title, memo, assigneeId, assigneeName, weight }) {
+export function addTask(teamId, user, { title, memo, deadline, assigneeId, assigneeName, weight }) {
   return addDoc(tasksRef(teamId), {
     title,
     memo,
@@ -62,6 +62,7 @@ export function addTask(teamId, user, { title, memo, assigneeId, assigneeName, w
     assigneeName,
     status: "todo",
     weight,
+    ...(deadline ? { deadline } : {}),
   });
 }
 

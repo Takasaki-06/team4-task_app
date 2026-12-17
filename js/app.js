@@ -18,6 +18,7 @@ import {
   WEIGHT_LIMIT_MAX,
 } from "./teams.js";
 import { watchTasks, addTask, setTaskStatus, setTaskWeight, STATUSES, statusOf, WEIGHTS, weightOf } from "./tasks.js";
+import { formatDeadline, normalizeDeadline } from "./deadline.js";
 
 const $ = (id) => document.getElementById(id);
 
@@ -64,6 +65,7 @@ const assigneeSelect = $("task-assignee");
 const taskForm = $("task-form");
 const titleInput = $("task-title");
 const memoInput = $("task-memo");
+const deadlineInput = $("task-deadline");
 const taskSubmit = $("task-submit");
 const formMessage = $("form-message");
 const board = $("board");
@@ -564,6 +566,11 @@ async function submitTask(event) {
     formMessage.textContent = "タイトルを入力してください。";
     return;
   }
+  const deadline = normalizeDeadline(deadlineInput.value);
+  if (deadlineInput.value && !deadline) {
+    formMessage.textContent = "期限は正しい日付を入力してください。";
+    return;
+  }
 
   const assigneeId = assigneeSelect.value;
   const over = overLimitMessage(assigneeId, Number(weightSelect.value));
@@ -579,6 +586,7 @@ async function submitTask(event) {
     await addTask(selectedTeamId, currentUser, {
       title,
       memo: memoInput.value.trim(),
+      deadline,
       assigneeId,
       assigneeName: team.memberNames?.[assigneeId] ?? "",
       weight: Number(weightSelect.value),
@@ -685,6 +693,13 @@ function renderTask(task, columnIndex) {
     weight.className = "weight-badge";
     weight.textContent = "重み " + weightOf(task);
     li.appendChild(weight);
+  }
+
+  if (task.deadline) {
+    const deadline = document.createElement("span");
+    deadline.className = "task-deadline";
+    deadline.textContent = formatDeadline(task.deadline);
+    li.appendChild(deadline);
   }
 
   if (task.memo) {

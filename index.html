@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>課題管理アプリ</title>
   <link rel="stylesheet" href="css/style.css">
+  <link rel="stylesheet" href="css/deadline.css">
 </head>
 <body>
 
@@ -117,6 +118,9 @@
                 </div>
               </div>
               <p id="assignee-load" class="muted"></p>
+
+              <label for="task-deadline">期限（任意）</label>
+              <input type="date" id="task-deadline" name="deadline">
 
               <label for="task-memo">メモ</label>
               <textarea id="task-memo" name="memo" maxlength="1000" rows="4"></textarea>
