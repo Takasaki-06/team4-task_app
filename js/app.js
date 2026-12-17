@@ -6,7 +6,7 @@ import {
 } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js";
 import { auth, isConfigured } from "./firebase.js";
 import { watchMyTeams, createTeam, getTeam, joinTeam, inviteUrlOf, isAdmin, setAdmin } from "./teams.js";
-import { watchTasks, addTask } from "./tasks.js";
+import { watchTasks, addTask, setTaskStatus, STATUSES, statusOf } from "./tasks.js";
 
 const $ = (id) => document.getElementById(id);
 
@@ -55,7 +55,7 @@ const titleInput = $("task-title");
 const memoInput = $("task-memo");
 const taskSubmit = $("task-submit");
 const formMessage = $("form-message");
-const taskList = $("task-list");
+const board = $("board");
 const listMessage = $("list-message");
 
 // タブ
@@ -310,7 +310,7 @@ function subscribeTasks() {
   if (unsubscribeTasks) unsubscribeTasks();
   unsubscribeTasks = null;
   tasksAsAdmin = null;
-  taskList.replaceChildren();
+  renderTasks([]);
   listMessage.textContent = "";
 
   const team = currentTeam();
@@ -455,12 +455,63 @@ async function submitTask(event) {
   }
 }
 
+// ---------- 看板ボード ----------
+
 function renderTasks(tasks) {
-  taskList.replaceChildren(...tasks.map(renderTask));
+  board.replaceChildren(
+    ...STATUSES.map((status, index) => {
+      const columnTasks = tasks.filter((task) => statusOf(task) === status.id);
+
+      const column = document.createElement("div");
+      column.className = "board-column";
+      column.dataset.status = status.id;
+
+      const heading = document.createElement("h3");
+      heading.className = "column-title";
+      heading.textContent = `${status.label}（${columnTasks.length}）`;
+
+      const list = document.createElement("ul");
+      list.className = "task-cards";
+      list.append(...columnTasks.map((task) => renderTask(task, index)));
+
+      // カードをこの列に落としたら状態を変える
+      column.addEventListener("dragover", (event) => {
+        event.preventDefault();
+        column.classList.add("drop-target");
+      });
+      column.addEventListener("dragleave", () => column.classList.remove("drop-target"));
+      column.addEventListener("drop", (event) => {
+        event.preventDefault();
+        column.classList.remove("drop-target");
+        const taskId = event.dataTransfer.getData("text/plain");
+        const task = tasks.find((t) => t.id === taskId);
+        if (task && statusOf(task) !== status.id) moveTask(task, status.id);
+      });
+
+      column.append(heading, list);
+      return column;
+    })
+  );
   listMessage.textContent = tasks.length === 0 ? "まだ課題はありません。" : "";
 }
 
-function renderTask(task) {
+// 管理者はすべての課題を、一般ユーザーは自分が担当の課題を動かせる
+function canMove(task) {
+  return Boolean(currentUser) && (tasksAsAdmin || task.assigneeId === currentUser.uid);
+}
+
+async function moveTask(task, status) {
+  if (!canMove(task)) return;
+  listMessage.textContent = "";
+  try {
+    await setTaskStatus(selectedTeamId, task.id, status);
+  } catch (error) {
+    console.error(error);
+    listMessage.textContent = "移動に失敗しました：" + error.message;
+  }
+}
+
+function renderTask(task, columnIndex) {
   const li = document.createElement("li");
 
   const title = document.createElement("strong");
@@ -472,7 +523,7 @@ function renderTask(task) {
   if (task.createdByName) info.push("登録：" + task.createdByName);
   if (info.length) {
     const meta = document.createElement("span");
-    meta.textContent = "（" + info.join("、") + "）";
+    meta.textContent = info.join("・");
     li.appendChild(meta);
   }
 
@@ -482,5 +533,31 @@ function renderTask(task) {
     li.appendChild(memo);
   }
 
+  if (canMove(task)) {
+    li.draggable = true;
+    li.addEventListener("dragstart", (event) => {
+      event.dataTransfer.setData("text/plain", task.id);
+      li.classList.add("dragging");
+    });
+    li.addEventListener("dragend", () => li.classList.remove("dragging"));
+
+    // ドラッグできない端末（スマホなど）用のボタン
+    const actions = document.createElement("div");
+    actions.className = "card-actions";
+    const prev = STATUSES[columnIndex - 1];
+    const next = STATUSES[columnIndex + 1];
+    if (prev) actions.append(moveButton("◀ " + prev.label, () => moveTask(task, prev.id)));
+    if (next) actions.append(moveButton(next.label + " ▶", () => moveTask(task, next.id)));
+    li.appendChild(actions);
+  }
+
   return li;
+}
+
+function moveButton(text, onClick) {
+  const button = document.createElement("button");
+  button.type = "button";
+  button.textContent = text;
+  button.addEventListener("click", onClick);
+  return button;
 }
