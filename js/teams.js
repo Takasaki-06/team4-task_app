@@ -10,6 +10,7 @@ import {
   onSnapshot,
   arrayUnion,
   arrayRemove,
+  deleteField,
   serverTimestamp,
 } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js";
 import { db } from "./firebase.js";
@@ -74,6 +75,20 @@ export function isAdmin(team, uid) {
 export async function setAdmin(teamId, uid, makeAdmin) {
   await updateDoc(doc(db, "teams", teamId), {
     adminIds: makeAdmin ? arrayUnion(uid) : arrayRemove(uid),
+  });
+}
+
+// 1人が持てる重みの上限（WEIGHT_LIMIT_MAX まで。上限なしは null）
+export const WEIGHT_LIMIT_MAX = 30;
+export function weightLimitOf(team, uid) {
+  const limit = team?.weightLimits?.[uid];
+  return Number.isInteger(limit) ? limit : null;
+}
+
+// メンバーの重みの上限を決める（null なら上限なしに戻す）。誰が決められるかの区分けは今後
+export async function setWeightLimit(teamId, uid, limit) {
+  await updateDoc(doc(db, "teams", teamId), {
+    [`weightLimits.${uid}`]: limit === null ? deleteField() : limit,
   });
 }
 

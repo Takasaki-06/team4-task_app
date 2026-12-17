@@ -5,7 +5,18 @@ import {
   onAuthStateChanged,
 } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js";
 import { auth, isConfigured } from "./firebase.js";
-import { watchMyTeams, createTeam, getTeam, joinTeam, inviteUrlOf, isAdmin, setAdmin } from "./teams.js";
+import {
+  watchMyTeams,
+  createTeam,
+  getTeam,
+  joinTeam,
+  inviteUrlOf,
+  isAdmin,
+  setAdmin,
+  weightLimitOf,
+  setWeightLimit,
+  WEIGHT_LIMIT_MAX,
+} from "./teams.js";
 import { watchTasks, addTask, setTaskStatus, setTaskWeight, STATUSES, statusOf, WEIGHTS, weightOf } from "./tasks.js";
 
 const $ = (id) => document.getElementById(id);
@@ -58,6 +69,10 @@ const formMessage = $("form-message");
 const board = $("board");
 const weightSelect = $("task-weight");
 const myWeight = $("my-weight");
+const myLimit = $("my-limit");
+const capacity = $("capacity");
+const capacityFill = $("capacity-fill");
+const assigneeLoad = $("assignee-load");
 const listMessage = $("list-message");
 
 // タブ
@@ -78,6 +93,7 @@ let preferredTeamId = null; // 作成・参加した直後に選びたいチー�
 let pendingJoinId = new URLSearchParams(location.search).get("join");
 let unsubscribeTeams = null;
 let unsubscribeTasks = null;
+let currentTasks = []; // 今見えている課題（重みの合計の計算に使う）
 
 if (!isConfigured) {
   loginMessage.textContent =
@@ -107,6 +123,8 @@ function start() {
   taskForm.addEventListener("submit", submitTask);
   weightSelect.replaceChildren(...WEIGHTS.map((w) => new Option(w.label, w.value)));
   weightSelect.value = "1";
+  assigneeSelect.addEventListener("change", renderAssigneeLoad);
+  weightSelect.addEventListener("change", renderAssigneeLoad);
 
   tabButtons.forEach((button) => button.addEventListener("click", () => showTab(button.dataset.tab)));
   showTab(activeTab);
@@ -347,23 +365,7 @@ function renderTeam() {
   showTab(hadTeam ? activeTab : "tasks"); // チームを選んだ直後は課題一覧を開く
 
   const nameOf = (uid) => team.memberNames?.[uid] ?? "名前なし";
-  memberList.replaceChildren(
-    ...team.memberIds.map((uid) => {
-      const li = document.createElement("li");
-      const memberIsAdmin = isAdmin(team, uid);
-      li.textContent = nameOf(uid) + (uid === team.ownerId ? "（作成者・管理者）" : memberIsAdmin ? "（管理者）" : "（一般）");
-
-      // 管理者は他のメンバーの権限を変えられる（作成者は常に管理者）
-      if (admin && uid !== team.ownerId) {
-        const button = document.createElement("button");
-        button.type = "button";
-        button.textContent = memberIsAdmin ? "一般ユーザーにする" : "管理者にする";
-        button.addEventListener("click", () => changeRole(team.id, uid, !memberIsAdmin));
-        li.append(" ", button);
-      }
-      return li;
-    })
-  );
+  renderMembers();
 
   // 課題の登録・割り振りは管理者だけ
   taskFormSection.hidden = !admin;
@@ -378,8 +380,133 @@ function renderTeam() {
     })
   );
   if (team.memberIds.includes(selected)) assigneeSelect.value = selected;
+  renderCapacity();
+  renderAssigneeLoad();
 
   inviteUrlInput.value = inviteUrlOf(team.id);
+}
+
+// メンバー一覧（権限と、持っている重み／上限）
+function renderMembers() {
+  const team = currentTeam();
+  if (!team || !currentUser) return;
+  const admin = isAdmin(team, currentUser.uid);
+  const nameOf = (uid) => team.memberNames?.[uid] ?? "名前なし";
+
+  memberList.replaceChildren(
+    ...team.memberIds.map((uid) => {
+      const li = document.createElement("li");
+      const memberIsAdmin = isAdmin(team, uid);
+
+      const name = document.createElement("span");
+      name.className = "member-name";
+      name.textContent = nameOf(uid) + (uid === team.ownerId ? "（作成者・管理者）" : memberIsAdmin ? "（管理者）" : "（一般）");
+
+      const tools = document.createElement("div");
+      tools.className = "member-tools";
+
+      // 持っている重み（一般ユーザーは他の人の課題が見えないので自分の分だけ）と上限の入力
+      const limitForm = document.createElement("form");
+      limitForm.className = "limit-form";
+      const load = document.createElement("span");
+      load.className = "muted";
+      const canSeeLoad = tasksAsAdmin || uid === currentUser.uid;
+      load.textContent = "重み " + (canSeeLoad ? loadOf(uid) : "―") + " / 上限";
+      const input = document.createElement("input");
+      input.type = "number";
+      input.min = "1";
+      input.max = String(WEIGHT_LIMIT_MAX);
+      input.placeholder = "なし";
+      input.setAttribute("aria-label", nameOf(uid) + " の重みの上限");
+      input.value = weightLimitOf(team, uid) ?? "";
+      const save = document.createElement("button");
+      save.type = "submit";
+      save.textContent = "保存";
+      limitForm.append(load, input, save);
+      limitForm.addEventListener("submit", (event) => {
+        event.preventDefault();
+        changeWeightLimit(team.id, uid, input.value.trim());
+      });
+      tools.append(limitForm);
+
+      // 管理者は他のメンバーの権限を変えられる（作成者は常に管理者）
+      if (admin && uid !== team.ownerId) {
+        const button = document.createElement("button");
+        button.type = "button";
+        button.textContent = memberIsAdmin ? "一般ユーザーにする" : "管理者にする";
+        button.addEventListener("click", () => changeRole(team.id, uid, !memberIsAdmin));
+        tools.append(button);
+      }
+
+      li.append(name, tools);
+      return li;
+    })
+  );
+}
+
+async function changeWeightLimit(teamId, uid, text) {
+  const limit = text === "" ? null : Number(text);
+  if (limit !== null && !(Number.isInteger(limit) && limit >= 1 && limit <= WEIGHT_LIMIT_MAX)) {
+    memberMessage.textContent = `上限は 1〜${WEIGHT_LIMIT_MAX} の整数で入力してください（空欄で上限なし）。`;
+    return;
+  }
+  memberMessage.textContent = "保存しています…";
+  try {
+    await setWeightLimit(teamId, uid, limit);
+    memberMessage.textContent = "重みの上限を保存しました。";
+  } catch (error) {
+    console.error(error);
+    memberMessage.textContent = "上限の保存に失敗しました：" + error.message;
+  }
+}
+
+// ---------- 重みの上限 ----------
+
+// そのメンバーが担当で、まだ完了していない課題の重みの合計（exceptTaskId の課題は除く）
+function loadOf(uid, exceptTaskId = null) {
+  return currentTasks
+    .filter((task) => task.assigneeId === uid && statusOf(task) !== "done" && task.id !== exceptTaskId)
+    .reduce((sum, task) => sum + weightOf(task), 0);
+}
+
+// 重み addWeight を足すと上限を超えるなら、表示用のメッセージを返す（超えなければ null）
+function overLimitMessage(uid, addWeight, exceptTaskId = null) {
+  const team = currentTeam();
+  const limit = weightLimitOf(team, uid);
+  if (limit === null) return null;
+  const total = loadOf(uid, exceptTaskId) + addWeight;
+  if (total <= limit) return null;
+  const name = team.memberNames?.[uid] ?? "担当者";
+  return `${name} さんの重みが上限を超えます（${total} / 上限 ${limit}）。`;
+}
+
+// 課題一覧の右上：自分の重み／上限
+function renderCapacity() {
+  const team = currentTeam();
+  if (!team || !currentUser) return;
+  const load = loadOf(currentUser.uid);
+  const limit = weightLimitOf(team, currentUser.uid);
+  myWeight.textContent = load;
+  myLimit.textContent = limit ?? "なし";
+  capacityFill.style.width = limit ? Math.min(100, (load / limit) * 100) + "%" : "0";
+  capacity.classList.toggle("over", limit !== null && load > limit);
+}
+
+// 割り振りフォーム：選んだ担当者の重み
+function renderAssigneeLoad() {
+  const team = currentTeam();
+  const uid = assigneeSelect.value;
+  if (!team || !uid) {
+    assigneeLoad.textContent = "";
+    return;
+  }
+  const limit = weightLimitOf(team, uid);
+  const now = loadOf(uid);
+  const after = now + Number(weightSelect.value || 1);
+  const over = limit !== null && after > limit;
+  assigneeLoad.textContent =
+    `担当者の重み：いま ${now} → 登録後 ${after}（上限 ${limit ?? "なし"}）` + (over ? "　上限を超えるため割り振れません" : "");
+  assigneeLoad.classList.toggle("over", over);
 }
 
 async function changeRole(teamId, uid, makeAdmin) {
@@ -438,11 +565,17 @@ async function submitTask(event) {
     return;
   }
 
+  const assigneeId = assigneeSelect.value;
+  const over = overLimitMessage(assigneeId, Number(weightSelect.value));
+  if (over) {
+    formMessage.textContent = over + "重みを下げるか、別のメンバーに割り振ってください。";
+    return;
+  }
+
   taskSubmit.disabled = true;
   formMessage.textContent = "登録中…";
   try {
     const team = currentTeam();
-    const assigneeId = assigneeSelect.value;
     await addTask(selectedTeamId, currentUser, {
       title,
       memo: memoInput.value.trim(),
@@ -464,6 +597,7 @@ async function submitTask(event) {
 // ---------- 看板ボード ----------
 
 function renderTasks(tasks) {
+  currentTasks = tasks;
   board.replaceChildren(
     ...STATUSES.map((status, index) => {
       const columnTasks = tasks.filter((task) => statusOf(task) === status.id);
@@ -500,11 +634,9 @@ function renderTasks(tasks) {
   );
   listMessage.textContent = tasks.length === 0 ? "まだ課題はありません。" : "";
 
-  // 自分が担当で、まだ完了していない課題の重みの合計
-  const uid = currentUser?.uid;
-  myWeight.textContent = tasks
-    .filter((task) => task.assigneeId === uid && statusOf(task) !== "done")
-    .reduce((sum, task) => sum + weightOf(task), 0);
+  renderCapacity();
+  renderAssigneeLoad();
+  renderMembers();
 }
 
 // 管理者はすべての課題を、一般ユーザーは自分が担当の課題を動かせる
@@ -515,6 +647,14 @@ function canMove(task) {
 async function moveTask(task, status) {
   if (!canMove(task)) return;
   listMessage.textContent = "";
+  // 完了から戻すと重みが増えるので上限を確認する
+  if (statusOf(task) === "done" && status !== "done") {
+    const over = overLimitMessage(task.assigneeId, weightOf(task), task.id);
+    if (over) {
+      listMessage.textContent = over + "完了から戻せません。";
+      return;
+    }
+  }
   try {
     await setTaskStatus(selectedTeamId, task.id, status);
   } catch (error) {
@@ -584,8 +724,15 @@ function weightPicker(task) {
   select.value = String(weightOf(task));
   select.addEventListener("change", async () => {
     listMessage.textContent = "";
+    const newWeight = Number(select.value);
+    const over = statusOf(task) !== "done" && overLimitMessage(task.assigneeId, newWeight, task.id);
+    if (over) {
+      listMessage.textContent = over + "重みを変更できません。";
+      select.value = String(weightOf(task));
+      return;
+    }
     try {
-      await setTaskWeight(selectedTeamId, task.id, Number(select.value));
+      await setTaskWeight(selectedTeamId, task.id, newWeight);
     } catch (error) {
       console.error(error);
       listMessage.textContent = "重みの変更に失敗しました：" + error.message;
