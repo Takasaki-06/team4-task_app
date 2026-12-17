@@ -64,9 +64,9 @@ service cloud.firestore {
         && request.resource.data.memberNames.diff(resource.data.memberNames).affectedKeys().hasOnly([request.auth.uid])
         && validName(request.resource.data.memberNames[request.auth.uid], 100);
 
-      // 重みの上限を決める：メンバーが weightLimits だけを変更できる（管理者だけにするかは今後決める）
+      // 重みの上限を決める：管理者だけが weightLimits だけを変更できる
       // 上限を決められるのはメンバーの分だけで、値は 1〜30 の整数
-      allow update: if isMember(teamId)
+      allow update: if isAdmin(teamId)
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['weightLimits'])
         && request.resource.data.weightLimits is map
         && request.resource.data.weightLimits.keys().toSet().difference(resource.data.memberIds.toSet()).size() == 0
@@ -97,13 +97,16 @@ service cloud.firestore {
           && request.resource.data.createdBy == request.auth.uid
           && request.resource.data.createdByName is string
           && request.resource.data.createdByName.size() <= 100;
-        // 看板ボードの列（状態）と重みを変える：管理者と、その課題の担当者だけ。それ以外の項目は変えられない
-        // （重みを変えられる人の区分けは今後見直す）
-        allow update: if (isAdmin(teamId)
-            || (isMember(teamId) && resource.data.get('assigneeId', null) == request.auth.uid))
+        // 管理者は看板ボードの列（状態）と重みを変えられる。それ以外の項目は変えられない
+        allow update: if isAdmin(teamId)
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'weight'])
           && request.resource.data.get('status', 'todo') in ['todo', 'doing', 'done']
           && request.resource.data.get('weight', 1) in [1, 2, 3, 4, 5];
+        // 担当者（一般ユーザー）は自分の課題の列（状態）だけ変えられる。重みは変えられない
+        allow update: if isMember(teamId)
+          && resource.data.get('assigneeId', null) == request.auth.uid
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status'])
+          && request.resource.data.get('status', 'todo') in ['todo', 'doing', 'done'];
         allow delete: if false;
       }
     }

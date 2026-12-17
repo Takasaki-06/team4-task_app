@@ -85,7 +85,7 @@ export function weightLimitOf(team, uid) {
   return Number.isInteger(limit) ? limit : null;
 }
 
-// メンバーの重みの上限を決める（null なら上限なしに戻す）。誰が決められるかの区分けは今後
+// メンバーの重みの上限を決める（null なら上限なしに戻す）。管理者だけができる
 export async function setWeightLimit(teamId, uid, limit) {
   await updateDoc(doc(db, "teams", teamId), {
     [`weightLimits.${uid}`]: limit === null ? deleteField() : limit,
