@@ -19,6 +19,7 @@ import {
 } from "./teams.js";
 import { watchTasks, addTask, setTaskStatus, setTaskWeight, STATUSES, statusOf, WEIGHTS, weightOf } from "./tasks.js";
 import { formatDeadline, normalizeDeadline, isOverdue } from "./deadline.js";
+import { renderNotifications } from "./notification.js";
 
 const $ = (id) => document.getElementById(id);
 
@@ -76,6 +77,7 @@ const capacity = $("capacity");
 const capacityFill = $("capacity-fill");
 const assigneeLoad = $("assignee-load");
 const listMessage = $("list-message");
+const taskNotification = $("task-notification");
 
 // タブ
 const tabButtons = document.querySelectorAll("[data-tab]");
@@ -615,6 +617,7 @@ async function submitTask(event) {
 
 function renderTasks(tasks) {
   currentTasks = tasks;
+  renderNotifications(taskNotification, tasks);
   board.replaceChildren(
     ...STATUSES.map((status, index) => {
       const columnTasks = tasks.filter((task) => statusOf(task) === status.id);
