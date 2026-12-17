@@ -226,7 +226,28 @@ select:disabled { color: var(--muted); background: #f6efe8; }
   color: var(--muted);
   cursor: pointer;
 }
+.card-actions { align-items: center; }
 .card-actions button:last-child { margin-left: auto; }
+.weight-picker {
+  width: auto;
+  font-size: 0.75rem;
+  padding: 1px 4px;
+  border-radius: 6px;
+  background: var(--primary-soft);
+  border-color: transparent;
+  color: var(--primary-dark);
+  font-weight: 600;
+}
+.task-cards .weight-badge {
+  display: inline-block;
+  margin-top: 6px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  padding: 1px 8px;
+  border-radius: 6px;
+  background: var(--primary-soft);
+  color: var(--primary-dark);
+}
 .card-actions button:hover { border-color: var(--primary); color: var(--primary-dark); }
 
 /* ===== 課題割り振りフォーム ===== */

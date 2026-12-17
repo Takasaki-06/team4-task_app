@@ -23,6 +23,16 @@ export const STATUSES = [
 ];
 export const statusOf = (task) => (STATUSES.some((s) => s.id === task.status) ? task.status : "todo");
 
+// 課題の重み（1 = 軽い 〜 5 = 重い）。重みのない古い課題は 1 として扱う
+export const WEIGHTS = [
+  { value: 1, label: "1（軽い）" },
+  { value: 2, label: "2" },
+  { value: 3, label: "3（ふつう）" },
+  { value: 4, label: "4" },
+  { value: 5, label: "5（重い）" },
+];
+export const weightOf = (task) => (WEIGHTS.some((w) => w.value === task.weight) ? task.weight : 1);
+
 // 課題一覧をリアルタイムで受け取る
 // 管理者はチームの課題をすべて、一般ユーザーは自分に割り振られた課題だけを受け取る
 export function watchTasks(teamId, { uid, admin }, onChange, onError) {
@@ -41,7 +51,7 @@ export function watchTasks(teamId, { uid, admin }, onChange, onError) {
 }
 
 // チームに課題を登録し、メンバーに割り振る（管理者だけができる）
-export function addTask(teamId, user, { title, memo, assigneeId, assigneeName }) {
+export function addTask(teamId, user, { title, memo, assigneeId, assigneeName, weight }) {
   return addDoc(tasksRef(teamId), {
     title,
     memo,
@@ -51,7 +61,13 @@ export function addTask(teamId, user, { title, memo, assigneeId, assigneeName })
     assigneeId,
     assigneeName,
     status: "todo",
+    weight,
   });
+}
+
+// 課題の重みを変える（管理者と、その課題の担当者ができる。区分けは今後見直す）
+export function setTaskWeight(teamId, taskId, weight) {
+  return updateDoc(doc(tasksRef(teamId), taskId), { weight });
 }
 
 // 課題の状態（看板ボードの列）を変える（管理者と、その課題の担当者ができる）
